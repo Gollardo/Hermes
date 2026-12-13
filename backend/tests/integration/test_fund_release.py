@@ -1,6 +1,6 @@
 from collections.abc import Iterator
 from concurrent.futures import ThreadPoolExecutor
-from datetime import date, timedelta
+from datetime import UTC, datetime, timedelta
 from decimal import Decimal
 from threading import Barrier
 from typing import Any
@@ -57,7 +57,7 @@ def release_setup(
                 "target_amount": "100",
                 "initial_account_id": source,
                 "initial_amount": "100",
-                "initial_occurred_on": date.today().isoformat(),
+                "initial_occurred_on": datetime.now(UTC).date().isoformat(),
             },
         )
         assert fund.status_code == 201, fund.text
@@ -67,7 +67,7 @@ def release_setup(
             destination_account_id=destination,
             fund_id=fund.json()["id"],
             amount="30.1234",
-            occurred_on=date.today().isoformat(),
+            occurred_on=datetime.now(UTC).date().isoformat(),
             description="Compensation",
         )
         yield client, headers, payload
@@ -150,7 +150,7 @@ def test_same_account_release_creates_no_physical_operation(release_setup: Any) 
         ({"amount": "-1"}, 422),
         ({"amount": 1.2}, 422),
         ({"amount": "0.00001"}, 422),
-        ({"occurred_on": (date.today() + timedelta(days=1)).isoformat()}, 409),
+        ({"occurred_on": (datetime.now(UTC).date() + timedelta(days=1)).isoformat()}, 409),
         ({"destination_account_id": str(uuid4())}, 409),
         ({"fund_id": str(uuid4())}, 404),
     ],
@@ -340,6 +340,8 @@ def test_migration_refuses_to_discard_release_facts(release_setup: Any) -> None:
     after = balances(client)
     with pytest.raises(DBAPIError, match="Cannot downgrade while fund release events exist"):
         command.downgrade(Config("alembic.ini"), "0015_statement_imports")
+    # Earlier downgrade steps can commit before the release guard aborts.
+    command.upgrade(Config("alembic.ini"), "head")
     assert balances(client) == after
 
 

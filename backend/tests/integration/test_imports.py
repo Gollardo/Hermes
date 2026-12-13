@@ -333,6 +333,9 @@ def test_import_preview_commit_retry_backup_and_rollback(
 
         with pytest.raises(RuntimeError, match="[Ii]mport (provenance|receipts)"):
             command.downgrade(Config("alembic.ini"), "0014_one_off_plans")
+        # Each migration commits independently. Newer revisions may already
+        # have been rolled back when the provenance guard rejects this step.
+        command.upgrade(Config("alembic.ini"), "head")
 
         assert client.post("/api/v1/imports/commit", headers=headers, json=body).json()["results"][
             0

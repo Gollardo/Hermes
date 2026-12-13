@@ -207,6 +207,8 @@ function dataset(
     starting_balance: balances[0],
     ending_balance: balances.at(-1)!,
     minimum_balance: '0',
+    minimum_balance_buffer: '0',
+    buffer_breach_on: null,
     minimum_on: DATES[0],
     first_negative_on: null,
     first_negative_balance: null,
