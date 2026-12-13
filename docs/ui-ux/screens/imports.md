@@ -19,9 +19,9 @@ column and bounded text format, native XLSX dates need no text format, and each
 recognized row starts with its own editable fact date. Invalid dates remain
 visible and correctable. Searchable category, plan and existing-fact controls,
 import-period filtering, durable provenance and chronological confirmation are
-implemented and covered at automated boundaries. Required real-browser desktop
-and 390 px RU/EN acceptance remains open, so the complete refinement is still
-in progress rather than visually accepted.
+implemented and covered at automated boundaries. The owner selected the single-day layout with a separate editor on 2026-12-13.
+[Browser checks](../../project-status.md#statement-review-by-day--2026-12-14)
+covered synthetic CSV and XLSX data on desktop and at 390 CSS pixels.
 
 ## User flow
 
@@ -29,8 +29,13 @@ in progress rather than visually accepted.
 2. Reuse or save a format profile. Choose the account and map the statement
    column and explicit text format that supply row fact dates. Native XLSX date
    cells do not require a text format.
-3. Review every data row, including pending, completed, unknown-status and
-   invalid rows. Bank dates/statuses appear only in expandable source details.
+3. Review one bank day at a time. The day heading supplies the source date.
+   Each purchase shows the bank label, signed amount, currency and time when
+   available. Missing dates have a separate destination. The day rail shows
+   undecided counts and scrolls horizontally on phones. Status filters cover
+   the whole source period. Pending, completed, unknown-status and invalid
+   rows remain reachable. A separate dialog shows the original bank fields.
+   Apply saves only the edited draft. Cancel and Escape discard the edit.
 4. Choose skip, new fact, planned payment or existing fact. Category suggestions
    remain editable in the established searchable category combobox, with the
    parent-child path visible. Planned payments use a searchable combobox with
@@ -38,12 +43,18 @@ in progress rather than visually accepted.
    facts/plans explain matching amount, description and date.
 5. Review the actual date, type, category, accounts, optional fund, selected
    plan/existing fact and account effects. A transfer requires both accounts.
+   The draft total and confirmation include every selected day in the source
+   period. Switching days or status filters cannot exclude a decision.
+   Problems appear by the purchase. The next-problem action crosses day
+   boundaries. A server error with a source row returns to that row.
 6. Confirm the selected batch. Success appears only after database commit.
    Errors preserve the review for correction and retry. Completed rows are
    excluded from further submission and link to the journal. The summary shows
    ascending fact-date posting order, with source order retained within a date.
    More than 200 selected rows show a blocking instruction to narrow the import
-   period; the screen never splits the selection into multiple requests.
+   period. The screen never splits the selection into multiple requests.
+   The result counts source rows and journal operations separately and groups
+   links by operation ID.
 
 ## Contracts
 
@@ -105,10 +116,13 @@ review, matching, receipts and financial calculations are unchanged.
 
 ## Explicit plan-row grouping
 
-Selecting one plan on several rows exposes an unchecked merge control in the
-review summary. The user must explicitly accept the group before posting.
-The summary shows source row numbers, the exact formatted total, selected date
-and the selected plan description. It explains that the
+Selecting one existing plan on several rows exposes an unchecked merge
+control by the affected purchases. The summary links back to the group.
+The user must explicitly accept the group before posting. Changing membership,
+amount, fact date, type, account, category, fund or plan version invalidates the
+consent. This also applies when narrowing the period changes group membership.
+The group shows source row numbers, the exact formatted total, selected date
+and plan description. It explains that the
 group posts at its first member's position. Each row still exposes its account,
 category, fund and original source details. Incompatible groups explain the
 required matching date, type, account, category and fund; existing facts and
@@ -129,7 +143,17 @@ reasons or a manual-candidate label. Search accepts any combination of those
 fields in RU or EN. Empty results remain explicit; long and duplicate labels
 retain their supporting date, amount and category context.
 
-All rows default to skip. Suggestions never choose a posting action. Category
+All rows default to skip. The browser distinguishes undecided rows from
+explicit skips. Both stay out of confirmation. Suggestions never choose a
+posting action. The day view offers a shortcut for a unique named plan of the
+same date and direction when its description matches. A reviewed plan in the
+current period can also suggest another eligible occurrence with the same
+plan name and category for an identical bank label, account and direction.
+The amount may differ. Date alone is insufficient. Possible existing facts at
+the same amount take priority for manual review. Ambiguity opens the editor.
+This is a local presentation heuristic. Learning from earlier files and
+accepting several suggestions together remain open design questions.
+ Category
 search matches within both the parent and child names, so a query need not start
 at the beginning of the displayed path.
 

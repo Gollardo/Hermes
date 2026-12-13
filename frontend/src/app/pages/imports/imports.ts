@@ -1,9 +1,10 @@
+import { NgTemplateOutlet } from '@angular/common';
 import { HttpClient } from '@angular/common/http';
 import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { environment } from '../../../environments/environment';
-import { t, localizedSignal, TranslationKey } from '../../i18n/i18n';
+import { locale, t, localizedSignal, TranslationKey } from '../../i18n/i18n';
 import { DecimalInput, decimalPayload } from '../../shared/decimal-input';
 import { MoneyPipe, currencySymbol, formatMoney } from '../../shared/money.pipe';
 import { DateTextPipe, formatTextDate } from '../../shared/date-text.pipe';
@@ -11,56 +12,30 @@ import { apiErrorMessage } from '../../core/api-error';
 import { categoryComboboxOptions } from '../../shared/category-combobox';
 import { EntityCombobox, EntityOption } from '../../shared/entity-combobox';
 
-type Kind = 'income' | 'expense' | 'transfer';
+import { ModalFocus } from '../../shared/modal-focus';
+import { UiMotion } from '../../shared/ui-motion';
+
+import {
+  Candidate,
+  Kind,
+  Row,
+  PlanGroup,
+  ReviewFilter,
+  groupByPlan,
+  reviewDays,
+  sourceTotal,
+  isPending,
+  suggestedPlan,
+  reviewedPlans,
+  missingField,
+  possibleDuplicate,
+} from './import-review';
 interface Entity {
   id: string;
   name: string;
   archived: boolean;
   type?: string;
   parent_id?: string | null;
-}
-interface Candidate {
-  id: string;
-  version: number;
-  type: Kind;
-  direction: string;
-  amount: string;
-  date: string;
-  description: string;
-  category_id: string | null;
-  account_id?: string;
-  destination_account_id?: string | null;
-  allocate_to_funds?: boolean;
-  reasons?: string[];
-}
-interface Row {
-  row: number;
-  raw: string[];
-  error: string | null;
-  date_error: string | null;
-  source_date: string | null;
-  fact_date: string | null;
-  imported_id: string | null;
-  imported_deleted: boolean;
-  type: Kind;
-  statementDirection: 'income' | 'expense';
-  amount: string;
-  description: string;
-  sourceDescription: string;
-  currency: string;
-  facts: Candidate[];
-  plans: Candidate[];
-  action: string;
-  category: string;
-  account: string;
-  destination: string;
-  date: string;
-  plan: string;
-  existing: string;
-  allocate: boolean;
-  fund: string;
-  fundAmount: string;
-  windowDays: number;
 }
 interface Mapping {
   sheet: string;
@@ -95,9 +70,18 @@ interface Preview {
 }
 @Component({
   selector: 'app-imports-page',
-  imports: [FormsModule, RouterLink, MoneyPipe, DecimalInput, DateTextPipe, EntityCombobox],
+  imports: [
+    NgTemplateOutlet,
+    ModalFocus,
+    FormsModule,
+    RouterLink,
+    MoneyPipe,
+    DecimalInput,
+    DateTextPipe,
+    EntityCombobox,
+  ],
   templateUrl: './imports.html',
-  styleUrl: './imports.css',
+  styleUrls: ['./imports.css', './review.css', './review-dialog.css'],
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class ImportsPage {
@@ -118,7 +102,6 @@ export class ImportsPage {
   readonly results = signal<{ row: number; operation_id: string }[]>([]);
   importPeriodStart = '';
   importPeriodEnd = '';
-  mergePlans: Record<string, boolean> = {};
   facts: Candidate[] = [];
   plans: Candidate[] = [];
   file: { filename: string; content: string } | null = null;
@@ -195,7 +178,7 @@ export class ImportsPage {
     this.error.set(() => apiErrorMessage(error, t('imports.error')));
   }
   invalidate(): void {
-    this.mergePlans = {};
+    this.resetReview();
     this.rows.set([]);
     this.results.set([]);
     this.importPeriodStart = '';
@@ -291,7 +274,7 @@ export class ImportsPage {
       })
       .subscribe({
         next: (v) => {
-          this.mergePlans = {};
+          this.resetReview();
           this.facts = v.facts;
           this.plans = v.plans;
           const rows = v.rows.map((r) => ({
@@ -332,6 +315,14 @@ export class ImportsPage {
     this.refreshCandidates(row);
   }
   changeAction(row: Row): void {
+    if (row.existing || row.type === 'transfer' || row.plan) {
+      row.type = row.statementDirection;
+      row.account = this.account;
+      row.destination = '';
+      row.category = this.suggestCategory(row);
+      row.fund = '';
+      row.fundAmount = '';
+    }
     row.plan = '';
     row.existing = '';
     row.allocate = false;
@@ -351,8 +342,10 @@ export class ImportsPage {
     const fact =
       row.facts.find((p) => p.id === row.existing) ?? this.facts.find((p) => p.id === row.existing);
     if (!fact) return;
+    const editing = this.draft === row;
     // Fetch the complete public journal fact, including both transfer accounts.
-    this.busy.set(true);
+    if (editing) this.fetching.set(true);
+    else this.busy.set(true);
     this.http
       .get<{
         type: Kind;
@@ -366,6 +359,7 @@ export class ImportsPage {
       }>(this.url('/operations/' + fact.id))
       .subscribe({
         next: (o) => {
+          if (editing && this.draft !== row) return;
           row.type = o.type;
           row.date = o.occurred_on;
           row.account = o.account_id;
@@ -375,14 +369,22 @@ export class ImportsPage {
           row.allocate = false;
           row.fund = o.fund_id ?? '';
           row.fundAmount = o.fund_amount ?? '';
-          this.busy.set(false);
+          if (editing) this.fetching.set(false);
+          else this.busy.set(false);
         },
-        error: (e) => this.fail(e),
+        error: (e) => {
+          row.existing = '';
+          if (!editing) this.fail(e);
+          else if (row === this.draft) {
+            this.fetching.set(false);
+            this.modalError.set(() => apiErrorMessage(e, t('imports.error')));
+          }
+        },
       });
   }
   suggestCategory(row: Row): string {
-    const candidates = [...row.facts, ...row.plans].filter(
-      (candidate) => (candidate.reasons?.length ?? 0) > 0,
+    const candidates = [...row.facts, ...row.plans].filter((candidate) =>
+      candidate.reasons?.includes('description'),
     );
     const ids = [
       ...new Set(
@@ -450,6 +452,7 @@ export class ImportsPage {
     const dates = this.sourceDates();
     this.importPeriodStart = dates[0] ?? '';
     this.importPeriodEnd = dates.at(-1) ?? '';
+    this.periodChanged();
   }
   selected(): Row[] {
     return this.visibleRows().filter((r) => r.action !== 'skip' && !r.imported_id);
@@ -485,6 +488,8 @@ export class ImportsPage {
 
   private refreshCandidates(row: Row): void {
     if (!row.date || row.date > this.today || !this.account || !row.amount) return;
+    const editing = this.draft === row;
+    if (editing) this.fetching.set(true);
     this.http
       .post<{ facts: Candidate[]; plans: Candidate[] }>(this.url('/imports/candidates'), {
         account_id: this.account,
@@ -496,6 +501,8 @@ export class ImportsPage {
       })
       .subscribe({
         next: (candidates) => {
+          if (editing && this.draft !== row) return;
+          if (editing) this.fetching.set(false);
           row.facts = candidates.facts;
           row.plans = candidates.plans;
           if (row.plan && !row.plans.some((candidate) => candidate.id === row.plan)) row.plan = '';
@@ -504,50 +511,305 @@ export class ImportsPage {
           }
           this.rows.set([...this.rows()]);
         },
-        error: (error) => this.fail(error),
+        error: (error) => {
+          if (!editing) this.fail(error);
+          else if (this.draft === row) {
+            this.fetching.set(false);
+            row.plans = [];
+            row.facts = [];
+            row.plan = '';
+            row.existing = '';
+            this.modalError.set(() => apiErrorMessage(error, t('imports.error')));
+          }
+        },
       });
   }
-  planGroups(): { id: string; rows: Row[]; total: string; compatible: boolean }[] {
-    const groups = new Map<string, Row[]>();
-    for (const row of this.selected()) {
-      if (row.action === 'plan' && row.plan) {
-        groups.set(row.plan, [...(groups.get(row.plan) ?? []), row]);
+  readonly motion = inject(UiMotion);
+  readonly filters: ReviewFilter[] = ['all', 'pending', 'attention', 'selected'];
+
+  readonly possibleDuplicate = possibleDuplicate;
+  readonly sourceTotal = sourceTotal;
+  readonly isPending = isPending;
+  readonly modalError = localizedSignal();
+  readonly fetching = signal(false);
+  readonly consent = new Map<string, string>();
+  draft: Row | null = null;
+  filter: ReviewFilter = 'all';
+  activeDay: string | null = null;
+  cursor = 0;
+  setupOpen = false;
+  periodOpen = false;
+  failedRow: number | null = null;
+
+  get accountName() {
+    return this.accounts().find((a) => a.id === this.account)?.name;
+  }
+  filterLabel(mode: ReviewFilter) {
+    return t(
+      (
+        {
+          all: 'imports.all',
+          pending: 'imports.pending',
+          selected: 'imports.selectedFilter',
+          attention: 'imports.attention',
+        } as const
+      )[mode],
+    );
+  }
+  get invalidPeriod() {
+    return (
+      !!this.importPeriodStart &&
+      !!this.importPeriodEnd &&
+      this.importPeriodStart > this.importPeriodEnd
+    );
+  }
+  get currency() {
+    return currencySymbol(this.baseCurrency());
+  }
+
+  private resetReview() {
+    this.dismiss();
+    this.activeDay = null;
+    this.cursor = 0;
+    this.filter = 'all';
+    this.setupOpen = false;
+    this.periodOpen = false;
+    this.failedRow = null;
+    this.consent.clear();
+  }
+
+  planGroups() {
+    return groupByPlan(this.selected(), this.baseCurrency());
+  }
+  accepted(group: PlanGroup) {
+    return group.compatible && this.consent.get(group.id) === group.signature;
+  }
+  approve(group: PlanGroup, checked: boolean) {
+    if (checked && group.compatible) this.consent.set(group.id, group.signature);
+    else this.consent.delete(group.id);
+    if (this.failedRow === null) this.error.set(null);
+  }
+  periodChanged() {
+    this.cursor = 0;
+    this.revokeChangedGroups();
+  }
+  private revokeChangedGroups() {
+    if (!this.consent.size) return;
+    const groups = this.planGroups();
+    for (const id of this.consent.keys()) {
+      if (!groups.some((g) => g.id === id && this.accepted(g))) this.consent.delete(id);
+    }
+  }
+  issue(row: Row) {
+    if (row.imported_id || (row.skipped && row.action === 'skip')) return null;
+    if (row.error) return 'imports.invalidRow';
+    if (row.date_error) return 'imports.invalidSourceDate';
+    if (row.currency && this.baseCurrency() && row.currency !== this.baseCurrency())
+      return 'imports.currencyError';
+    return missingField(row, this.today, this.baseCurrency());
+  }
+  review() {
+    const scope = this.visibleRows();
+    const groups = groupByPlan(scope, this.baseCurrency());
+    const problems = new Set<number>();
+    const groupFor = new Map<number, PlanGroup>();
+    for (const group of groups) {
+      for (const row of group.rows) {
+        groupFor.set(row.row, group);
+        if (!this.accepted(group)) problems.add(row.row);
       }
     }
-    return [...groups]
-      .filter(([, rows]) => rows.length > 1)
-      .map(([id, rows]) => {
-        const first = rows[0];
-        const compatible = rows.every(
-          (r) =>
-            !r.error &&
-            !r.existing &&
-            !r.allocate &&
-            r.type !== 'transfer' &&
-            r.type === first.type &&
-            r.date === first.date &&
-            r.account === first.account &&
-            r.category === first.category &&
-            r.fund === first.fund &&
-            (r.currency || this.baseCurrency()) === (first.currency || this.baseCurrency()),
+    for (const row of scope) {
+      if (this.issue(row) || this.failedRow === row.row) problems.add(row.row);
+    }
+    const view = reviewDays(scope, this.filter, this.activeDay, problems);
+    const dayGroups = new Set<PlanGroup>();
+    for (const row of view.day?.rows ?? []) {
+      const group = groupFor.get(row.row);
+      if (group) dayGroups.add(group);
+    }
+    const matches = reviewedPlans(scope);
+    const suggestions = new Map(view.day?.rows.map((r) => [r.row, suggestedPlan(r, matches)]));
+    return { ...view, groups, groupFor, dayGroups: [...dayGroups], problems, suggestions };
+  }
+  sourceTime(row: Row) {
+    const column = this.mapping.source_date;
+    if (column === null || !row.source_date) return '';
+    const raw = row.raw[column]?.trim() ?? '';
+    const text = raw.match(/[T ](\d{2}:\d{2})(?::\d{2})?$/);
+    if (text) return text[1];
+    // Excel serial dates store time as a fraction of a day. Ignore date-only cells.
+    const fraction =
+      this.file?.filename.toLowerCase().endsWith('.xlsx') && raw.match(/^\d+\.(\d{1,20})$/)?.[1];
+    if (!fraction || !BigInt(fraction)) return '';
+    const scale = 10n ** BigInt(fraction.length);
+    const minutes = ((BigInt(fraction) * 86400n + scale / 2n) / scale / 60n) % 1440n;
+    return String(minutes / 60n).padStart(2, '0') + ':' + String(minutes % 60n).padStart(2, '0');
+  }
+  weekday(date: string) {
+    return new Intl.DateTimeFormat(locale(), { weekday: 'long', timeZone: 'UTC' }).format(
+      new Date(date),
+    );
+  }
+  rowLabel(row: Row, proposed?: Candidate) {
+    if (row.imported_id) return t(row.imported_deleted ? 'imports.deleted' : 'imports.imported');
+    if (row.skipped && row.action === 'skip') return t('imports.skipped');
+    if (row.action === 'existing') return t('imports.existing') + ' · ' + row.description;
+    const plan = row.plans.find((p) => p.id === row.plan);
+    if (row.action === 'plan')
+      return [
+        t('imports.byPlan'),
+        plan && formatTextDate(plan.date),
+        plan?.description ?? row.description,
+      ]
+        .filter(Boolean)
+        .join(' · ');
+    const category = this.categories().find((c) => c.id === row.category);
+    const parent = category?.parent_id
+      ? this.categories().find((c) => c.id === category.parent_id)
+      : null;
+    const path = [parent?.name, category?.name].filter(Boolean).join(' → ');
+    if (row.action === 'new')
+      return [t('imports.new'), path, row.description].filter(Boolean).join(' · ');
+    if (possibleDuplicate(row)) return t('imports.duplicateHint');
+
+    if (proposed)
+      return [
+        t('imports.planHint'),
+        proposed.description,
+        formatTextDate(proposed.date),
+        formatMoney(proposed.amount) + ' ' + this.currency,
+      ].join(' · ');
+    return path || t('imports.pending');
+  }
+  chooseDay(date: string) {
+    this.activeDay = date;
+    this.cursor = 0;
+    this.focus('day-title');
+  }
+  showFilter(filter: ReviewFilter) {
+    this.filter = filter;
+    this.cursor = 0;
+    this.focus('day-title');
+  }
+  focus(id: string) {
+    requestAnimationFrame(() => {
+      const target = document.getElementById(id);
+      if (!target) return;
+      if (id === 'day-title' || id.startsWith('review-')) {
+        const active = document.querySelector<HTMLElement>(
+          '.daily .rail button[aria-pressed=true]',
         );
-        const units = rows.reduce((sum, r) => {
-          const [whole, fraction = ''] = (r.amount || '0').split('.');
-          return sum + BigInt(whole) * 10000n + BigInt(fraction.padEnd(4, '0'));
-        }, 0n);
-        return {
-          id,
-          rows,
-          compatible,
-          total: `${units / 10000n}.${String(units % 10000n).padStart(4, '0')}`,
-        };
-      });
+        if (active?.parentElement) {
+          const rail = active.parentElement;
+          const offset = active.getBoundingClientRect().left - rail.getBoundingClientRect().left;
+          if (offset < 0 || offset + active.offsetWidth > rail.clientWidth)
+            rail.scrollLeft += offset;
+        }
+      }
+      target.focus({ preventScroll: true });
+      target.scrollIntoView({ block: 'nearest' });
+    });
+  }
+  goTo(row: Row) {
+    this.activeDay = row.source_date ?? '';
+    this.cursor = row.row;
+    if (!this.review().day?.rows.includes(row)) this.filter = 'all';
+    this.focus('review-' + row.row);
+  }
+  nextRow() {
+    const view = this.review();
+    const scoped = this.visibleRows();
+    const ordered = reviewDays(scoped, 'all', null, view.problems).days.flatMap((day) => day.rows);
+    const index = this.cursor
+      ? ordered.findIndex((r) => r.row === this.cursor) + 1
+      : ordered.findIndex((r) => (r.source_date ?? '') === view.day?.date);
+    const next = [...ordered.slice(index), ...ordered.slice(0, index)].find((r) =>
+      view.counts.attention ? view.problems.has(r.row) : isPending(r),
+    );
+    if (next) this.goTo(next);
+  }
+  showGroup(group: PlanGroup) {
+    this.goTo(group.rows[0]);
+    this.focus('merge-' + group.id);
+  }
+  edit(row: Row, action?: string) {
+    if (this.busy()) return;
+    this.modalError.set(null);
+    this.draft = { ...row };
+    if (!action && isPending(row) && !row.error) action = 'new';
+    if (action && action !== row.action) {
+      this.draft.action = action;
+      this.changeAction(this.draft);
+    }
+  }
+  dismiss() {
+    this.draft = null;
+    this.modalError.set(null);
+    this.fetching.set(false);
+  }
+  quick(row: Row, action: 'skip' | 'undo' | 'new' | 'plan') {
+    if (this.busy() || row.imported_id) return;
+    const copy = {
+      ...row,
+      action: action === 'undo' ? 'skip' : action,
+      skipped: action === 'skip',
+    };
+    this.changeAction(copy);
+    if (action === 'plan') {
+      const plan = suggestedPlan(row, reviewedPlans(this.visibleRows()));
+      if (!plan) return this.edit(row, 'plan');
+      copy.plan = plan.id;
+      this.selectPlan(copy);
+    }
+    if (
+      missingField(copy, this.today, this.baseCurrency()) ||
+      (action === 'new' && possibleDuplicate(row))
+    ) {
+      this.draft = copy;
+      this.modalError.set(null);
+      return;
+    }
+    this.applyRow(copy);
+  }
+  saveDraft(row: Row) {
+    if (this.fetching() || this.busy() || row.imported_id) return;
+    const invalid = missingField(row, this.today, this.baseCurrency());
+    if (invalid) {
+      this.modalError.set(() => t(invalid));
+      const selector =
+        invalid === 'imports.chooseCategory'
+          ? '.category-candidate input'
+          : invalid === 'imports.choosePlan'
+            ? '.plan-candidate input'
+            : invalid === 'imports.chooseFact'
+              ? '.existing-candidate input'
+              : invalid === 'imports.invalidSourceDate'
+                ? 'input[type=date]'
+                : 'select';
+      document.querySelector<HTMLElement>('.review-dialog ' + selector)?.focus();
+      return;
+    }
+    this.dismiss();
+    this.applyRow({ ...row, skipped: row.action === 'skip' });
+  }
+  private applyRow(row: Row) {
+    if (this.failedRow === null || this.failedRow === row.row) {
+      this.error.set(null);
+      this.failedRow = null;
+    }
+    this.cursor = row.row;
+    this.activeDay = row.source_date ?? '';
+    this.rows.update((rows) => rows.map((r) => (r.row === row.row ? row : r)));
+    this.revokeChangedGroups();
+    const current = this.review().day;
+    const focus = current?.rows.find((r) => r.row >= row.row) ?? current?.rows[0];
+    this.focus(focus ? 'review-' + focus.row : 'review-tools');
   }
   planDescription(id: string): string {
+    const member = this.rows().find((r) => r.plan === id && !r.imported_id);
     return (
-      this.rows()
-        .flatMap((row) => row.plans)
-        .find((plan) => plan.id === id)?.description ??
+      member?.plans.find((plan) => plan.id === id)?.description ??
       this.plans.find((plan) => plan.id === id)?.description ??
       ''
     );
@@ -569,32 +831,32 @@ export class ImportsPage {
   submit(): void {
     const selected = this.postingOrder();
     if (this.busy() || !this.file || !selected.length) return;
-    if (selected.length > 200) {
-      this.error.set(() => t('imports.selectionLimit'));
+    if (this.invalidPeriod) {
+      this.error.set(() => t('imports.periodError'));
+      this.focus('import-error');
       return;
     }
-    if (
-      selected.some(
-        (r) =>
-          r.error ||
-          r.date_error ||
-          !r.date ||
-          r.date > this.today ||
-          !r.account ||
-          (r.type !== 'transfer' && !r.category) ||
-          (r.type === 'transfer' && !r.destination) ||
-          (r.action === 'plan' && !r.plan) ||
-          (r.action === 'existing' && !r.existing),
-      )
-    ) {
-      this.error.set(() => t('imports.missing'));
+    if (selected.length > 200) {
+      this.error.set(() => t('imports.selectionLimit'));
+      this.focus('import-error');
+      return;
+    }
+    const invalid = selected.find((r) => missingField(r, this.today, this.baseCurrency()));
+    if (invalid) {
+      this.error.set(() =>
+        t(missingField(invalid, this.today, this.baseCurrency()) ?? 'imports.missing'),
+      );
+      this.goTo(invalid);
       return;
     }
     const groups = this.planGroups();
-    if (groups.some((g) => !g.compatible || !this.mergePlans[g.id])) {
-      this.error.set(() => t('imports.groupError'));
+    const unresolved = groups.find((g) => !this.accepted(g));
+    if (unresolved) {
+      this.error.set(() => unresolved.problem || t('imports.consentNeeded'));
+      this.showGroup(unresolved);
       return;
     }
+    this.failedRow = null;
     this.busy.set(true);
     this.error.set(null);
     const decisions = selected.map((r) => ({
@@ -635,14 +897,45 @@ export class ImportsPage {
       .subscribe({
         next: (v) => {
           this.results.set(v.results);
-          for (const result of v.results) {
-            const row = this.rows().find((r) => r.row === result.row);
-            if (row) row.imported_id = result.operation_id;
-          }
+          this.focus('posted-results');
+          this.consent.clear();
+          this.filter = 'all';
+          const completed = new Map(v.results.map((result) => [result.row, result.operation_id]));
+          const closed = new Set(
+            selected.filter((r) => completed.has(r.row) && r.plan).map((r) => r.plan),
+          );
+          this.plans = this.plans.filter((p) => !closed.has(p.id));
+          this.rows.update((rows) =>
+            rows.map((r) => {
+              const operation = completed.get(r.row);
+              if (operation) return { ...r, imported_id: operation };
+              if (!closed.size || r.imported_id) return r;
+              return {
+                ...r,
+                plans: r.plans.filter((p) => !closed.has(p.id)),
+                plan: closed.has(r.plan) ? '' : r.plan,
+              };
+            }),
+          );
           this.busy.set(false);
         },
-        error: (e) => this.fail(e),
+        error: (e) => {
+          this.fail(e);
+          const failed = selected.find((r) => r.row === e.error?.detail?.row);
+          if (failed) {
+            this.failedRow = failed.row;
+            this.goTo(failed);
+          } else this.focus('import-error');
+        },
       });
+  }
+  postedOperations() {
+    const links = new Map<string, number[]>();
+    for (const result of this.results()) {
+      if (!links.has(result.operation_id)) links.set(result.operation_id, []);
+      links.get(result.operation_id)!.push(result.row);
+    }
+    return [...links].map(([id, rows]) => ({ id, rows }));
   }
   private sourceDates(): string[] {
     return this.rows()

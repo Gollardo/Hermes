@@ -96,10 +96,6 @@ summary:focus-visible {
   max-width: 12rem;
 }
 
-.imported-row {
-  padding-block: 1rem;
-}
-
 .wide-field {
   grid-column: 1 / -1;
 }
@@ -143,41 +139,6 @@ summary:focus-visible {
 
 .setup-actions {
   margin-top: 1rem;
-}
-
-.row {
-  box-shadow: none;
-}
-
-.row-heading {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 1rem;
-}
-
-.row-heading h2 {
-  font-size: 1rem;
-  font-weight: 680;
-  margin: 0;
-  min-width: 0;
-}
-
-.row-number {
-  display: block;
-  color: var(--ink-soft);
-  font-size: 0.75rem;
-  font-weight: 400;
-  margin-bottom: 0.2rem;
-}
-
-.row-heading p {
-  margin: 0;
-  flex-shrink: 0;
-}
-
-.row strong {
-  font-variant-numeric: tabular-nums;
 }
 
 .row > p {
@@ -265,7 +226,10 @@ dd {
 .merge-plan-group input[type='checkbox'] {
   width: auto;
   flex: 0 0 auto;
-  margin-top: 0.25rem;
+  height: 1.1rem;
+  min-height: 0;
+  accent-color: var(--accent);
+  margin: 0;
 }
 
 @media (max-width: 68rem) {
@@ -279,11 +243,6 @@ dd {
   .fields,
   .profile-save {
     grid-template-columns: minmax(0, 1fr);
-  }
-
-  .row-heading {
-    flex-direction: column;
-    gap: 0.5rem;
   }
 
   summary .hint {
@@ -305,7 +264,12 @@ fieldset legend {
 .review-summary {
   border-left: 3px solid var(--accent);
 }
-.imported-row {
-  border-radius: 0;
-  border-inline: 0;
+
+.posted-links {
+  max-height: 14rem;
+  overflow: auto;
+  overflow-wrap: anywhere;
+}
+#posted-results h2 {
+  font-size: 1.15rem;
 }

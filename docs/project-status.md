@@ -1,6 +1,6 @@
 # Project status
 
-Last reviewed: 2026-10-21. This is the current release snapshot, not a task log.
+Last reviewed: 2026-12-14. This is the current release snapshot, not a task log.
 Detailed history belongs in [CHANGELOG](../CHANGELOG.md); future scope belongs in
 [roadmap](roadmap.md). Domain rules remain authoritative under [domains](index.md#domains).
 
@@ -58,7 +58,7 @@ or live-route acceptance. No dependency was added.
 | Plans | Recurring rules and one-off plans, postpone/cancel/confirm lifecycle, series shifts and compact calendar | [Scheduling](domains/scheduling.md) |
 | Forecast | Read-only exact free/total projections, fund effects, risks and event explanations | [Forecasting](domains/forecasting.md) |
 | Reports | Posted income/expense totals, category breakdown and source operations | [Reports](domains/reports.md) |
-| Statement import | Unreleased CSV/XLSX review, profiles, exact posting, searchable duplicate/plan reconciliation, profile-mapped per-row source/fact dates, durable receipt provenance, period filtering and hierarchical category search | [Import/export](domains/import-export.md) |
+| Statement import | Day-by-day CSV/XLSX review, separate row editor, explicit group consent, profiles, exact posting, searchable duplicate/plan reconciliation, profile-mapped per-row source/fact dates, durable receipt provenance, period filtering and hierarchical category search | [Import/export](domains/import-export.md) |
 | Portability | Schema-1 JSON and protected Hermes V1 backup, validated atomic restore | [Import/export](domains/import-export.md) |
 | Languages | RU/EN interface, browser-local preference, independent fresh category-template language | [Internationalization](ui-ux/internationalization.md) |
 
@@ -209,6 +209,40 @@ row), format disclosure, source disclosure, empty selection, and 390 px reflow
 without page overflow. A synthetic CSV exercised editable operation fields and
 an exact negative account effect without posting. No production data or service
 was changed, and private fixtures/screenshots are outside the repository.
+
+## Statement review by day — 2026-12-14
+
+The owner selected the [day view and separate dialog](https://github.com/Gollardo/Hermes/issues/12)
+for implementation. The [import screen](ui-ux/screens/imports.md) shows one
+source day, the remaining work, signed amounts, bank labels and a draft total
+across the chosen period. Switching days or status filters preserves the batch.
+Row errors, group links and a jump to the next problem are available during review.
+Only rows assigned to one pre-existing plan can merge. Changing the reviewed
+members or their financial terms requires fresh consent. Identical unplanned
+purchases stay separate.
+
+Suggestions can reuse unambiguous choices within this preview. Decisions about
+[using earlier imports and accepting multiple suggestions](https://github.com/Gollardo/Hermes/issues/11)
+remain open. The browser keeps no new associations after reload. Posting still
+requires individual choices and one explicit atomic confirmation.
+
+Local checks used Python 3.13, Node 22 and disposable PostgreSQL 15 databases.
+The default backend run passed 224 tests with 128 gated skips. All 129 database
+integration tests and all 230 frontend tests passed, including 26 import tests.
+Test fixes align the UTC fixture, identify the restored occurrence by ID,
+return to schema head after a deliberately refused downgrade and supply the
+current forecast fields. No backend runtime or migration changed.
+
+Chrome at 1440 and 390 CSS pixels covered synthetic RU/EN reviews. A seven-day
+CSV posted six rows into four operations. Three debits closed one plan at the
+exact sum, one purchase closed the next day's plan and two identical unplanned
+purchases stayed separate. A conflicting date, correction, replacement consent
+and re-preview were exercised. An XLSX from the integration suite exercised
+profile loading, period exclusion and reset, a new income, existing-fact
+reconciliation, a plan at a different amount, chronological posting, balance
+and source evidence readback. The production frontend build passed with style
+budget warnings, including the day view. Real-device and owner-data acceptance
+remain open.
 
 ## In-progress statement-import workflow refinement
 

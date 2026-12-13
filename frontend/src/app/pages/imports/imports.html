@@ -2,19 +2,47 @@
   <header class="page-header">
     <div class="page-header-copy">
       <h1>{{ t('imports.title') }}</h1>
-      <p>{{ t('imports.intro') }}</p>
+      @if (!rows().length) {
+        <p>{{ t('imports.intro') }}</p>
+      } @else {
+        <button
+          type="button"
+          class="link"
+          [attr.aria-expanded]="setupOpen"
+          (click)="setupOpen = !setupOpen"
+        >
+          {{ t('imports.setup') }} · {{ file?.filename }} ⌄
+        </button>
+      }
     </div>
-    <a class="button-link secondary journal-link" routerLink="/operations">{{
-      t('operations.operationJournal')
-    }}</a>
+    @if (rows().length) {
+      <div class="draft-effect" aria-live="polite">
+        <small>{{ t('imports.draft') }} · {{ selected().length }}</small>
+        @let totals = effects();
+        @for (effect of totals; track $index) {
+          <strong>{{ effect.name }} · {{ effect.amount | money }} {{ currency }}</strong>
+        } @empty {
+          <strong>{{ '0' | money }} {{ currency }}</strong>
+        }
+      </div>
+    } @else {
+      <a class="button-link secondary journal-link" routerLink="/operations">{{
+        t('operations.operationJournal')
+      }}</a>
+    }
   </header>
   @if (error(); as message) {
-    <p role="alert" class="form-error">{{ message }}</p>
+    <p id="import-error" tabindex="-1" role="alert" class="form-error">{{ message }}</p>
   }
   @if (notice(); as message) {
     <p role="status" class="form-success">{{ message }}</p>
   }
-  <fieldset class="panel import-setup" [disabled]="busy()" [attr.aria-label]="t('imports.file')">
+  <fieldset
+    class="panel import-setup"
+    [hidden]="!!rows().length && !setupOpen"
+    [disabled]="busy()"
+    [attr.aria-label]="t('imports.file')"
+  >
     <label class="file-field"
       >{{ t('imports.file') }}
       <input
@@ -177,7 +205,34 @@
     <p role="status">{{ t('imports.loading') }}</p>
   }
   @if (rows().length) {
-    <section class="panel import-period" aria-labelledby="import-period-title">
+    @let view = review();
+    <div class="scope">
+      <button
+        type="button"
+        class="link"
+        [attr.aria-expanded]="periodOpen"
+        (click)="periodOpen = !periodOpen"
+      >
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <rect x="3" y="5" width="18" height="16" rx="3" />
+          <path d="M7 3v4m10-4v4M3 11h18" />
+        </svg>
+        {{ accountName }} · {{ importPeriodStart | textDate }} — {{ importPeriodEnd | textDate }} ⌄
+      </button>
+      @if (excludedRowCount()) {
+        <strong class="warning">{{
+          t('imports.excludedRows', { count: excludedRowCount() })
+        }}</strong>
+      }
+      <button type="button" class="secondary" (click)="focus('review-summary')">
+        {{ t('imports.showSummary') }} · {{ view.counts.selected }} ↓
+      </button>
+    </div>
+    <section
+      class="panel import-period"
+      [hidden]="!periodOpen"
+      aria-labelledby="import-period-title"
+    >
       <h2 id="import-period-title">{{ t('imports.importPeriod') }}</h2>
       @if (completeImportPeriod(); as completePeriod) {
         <p class="hint">
@@ -188,11 +243,11 @@
       <div class="fields period-fields">
         <label>
           {{ t('imports.periodStart') }}
-          <input type="date" [(ngModel)]="importPeriodStart" />
+          <input type="date" [(ngModel)]="importPeriodStart" (ngModelChange)="periodChanged()" />
         </label>
         <label>
           {{ t('imports.periodEnd') }}
-          <input type="date" [(ngModel)]="importPeriodEnd" />
+          <input type="date" [(ngModel)]="importPeriodEnd" (ngModelChange)="periodChanged()" />
         </label>
         <button type="button" class="secondary" (click)="resetImportPeriod()">
           {{ t('imports.resetImportPeriod') }}
@@ -202,200 +257,250 @@
         {{ t('imports.excludedRows', { count: excludedRowCount() }) }}
       </p>
     </section>
-  }
-  @for (row of visibleRows(); track row.row) {
-    <fieldset
-      class="panel row"
-      [class.imported-row]="!!row.imported_id"
-      [disabled]="busy() || !!row.imported_id"
-      [attr.aria-label]="t('imports.rowNumber', { row: row.row })"
-    >
-      <div class="row-heading">
-        <h2>
-          <span class="row-number">{{ t('imports.rowNumber', { row: row.row }) }}</span
-          >{{
-            row.sourceDescription ||
-              (row.error ? t('imports.unrecognized') : t('imports.unnamedRow'))
-          }}
-        </h2>
-        @if (row.amount) {
-          <p>
-            <strong
-              >{{ row.amount | money }} {{ currencySymbol(row.currency || baseCurrency()) }}</strong
-            >
-          </p>
-        }
-      </div>
-      @if (row.imported_deleted) {
-        <p>{{ t('imports.deleted') }}</p>
-      }
-      @if (row.imported_id && !row.imported_deleted) {
-        <p>
-          {{ t('imports.imported') }}
-          <a [routerLink]="'/operations'" [queryParams]="{ focus: row.imported_id }">{{
-            t('imports.open')
-          }}</a>
-        </p>
-      }
-      @if (row.error) {
-        <p role="alert" class="form-error">{{ t('imports.invalidRow') }}</p>
-      }
-      @if (row.date_error) {
-        <p role="alert" class="form-error">{{ t('imports.invalidSourceDate') }}</p>
-      }
-      @if (!row.imported_id) {
-        <label class="row-action"
-          >{{ t('imports.action')
-          }}<select [(ngModel)]="row.action" (change)="changeAction(row)">
-            <option value="skip">{{ t('imports.skip') }}</option>
-            <option value="new" [disabled]="!!row.error">{{ t('imports.new') }}</option>
-            <option value="plan" [disabled]="!!row.error">{{ t('imports.plan') }}</option>
-            <option value="existing" [disabled]="!!row.error">{{ t('imports.existing') }}</option>
-          </select></label
-        >
-      }
-      @if (row.action !== 'skip') {
-        <p class="source-description">
-          <strong>{{ t('imports.sourceDescription') }}:</strong>
-          {{ row.sourceDescription || t('imports.unnamedRow') }}
-        </p>
-        <div class="fields">
-          @if (row.action === 'plan') {
-            <div class="control-label plan-candidate">
-              {{ t('imports.plan') }}
-              <app-entity-combobox
-                [(ngModel)]="row.plan"
-                (ngModelChange)="selectPlan(row)"
-                [accessibleLabel]="t('imports.plan')"
-                [options]="candidateOptions(row, 'plans')"
-                [recentKey]="'import-plans-' + row.row"
-                [placeholder]="t('imports.candidateSearch')"
-                [emptyLabel]="t('imports.noCandidates')"
-                [allowEmpty]="true"
-                [showOptionsWhenEmpty]="true"
-                matchMode="contains"
-              />
-            </div>
-          }
-          @if (row.action === 'existing' || row.action === 'plan') {
-            <div class="control-label existing-candidate">
-              {{ t('imports.existing') }}
-              <app-entity-combobox
-                [(ngModel)]="row.existing"
-                (ngModelChange)="selectExisting(row)"
-                [accessibleLabel]="t('imports.existing')"
-                [options]="candidateOptions(row, 'facts')"
-                [recentKey]="'import-facts-' + row.row"
-                [placeholder]="t('imports.candidateSearch')"
-                [emptyLabel]="t('imports.noCandidates')"
-                [allowEmpty]="true"
-                [showOptionsWhenEmpty]="true"
-                matchMode="contains"
-              />
-            </div>
-          }
-          <label class="candidate-window"
-            >{{ t('imports.window')
-            }}<input
-              type="number"
-              min="0"
-              max="3660"
-              [(ngModel)]="row.windowDays"
-              (change)="changeCandidateWindow(row)"
-          /></label>
-          <label
-            >{{ t('imports.date')
-            }}<input
-              type="date"
-              [(ngModel)]="row.date"
-              [max]="today"
-              (change)="changeFactDate(row)"
-          /></label>
-          <label
-            >{{ t('imports.type')
-            }}<select [(ngModel)]="row.type">
-              <option value="income">{{ t('imports.income') }}</option>
-              <option value="expense">{{ t('imports.expense') }}</option>
-              <option value="transfer">{{ t('imports.transfer') }}</option>
-            </select></label
+    @if (invalidPeriod) {
+      <p class="form-error" role="alert">{{ t('imports.periodError') }}</p>
+    }
+    <div class="tools" id="review-tools" tabindex="-1">
+      <nav [attr.aria-label]="t('imports.review')">
+        @for (mode of filters; track mode) {
+          <button
+            type="button"
+            class="tab"
+            [attr.aria-pressed]="filter === mode"
+            [class.problem]="mode === 'attention' && view.counts.attention"
+            (click)="showFilter(mode)"
           >
-          <label
-            >{{ t('imports.source')
-            }}<select [(ngModel)]="row.account">
-              <option value="">{{ t('imports.choose') }}</option>
-              @for (a of accounts(); track a.id) {
-                <option [value]="a.id">{{ a.name }}</option>
-              }
-            </select></label
-          >
-          @if (row.type === 'transfer') {
-            <label
-              >{{ t('imports.destination')
-              }}<select [(ngModel)]="row.destination">
-                <option value="">{{ t('imports.choose') }}</option>
-                @for (a of accounts(); track a.id) {
-                  <option [value]="a.id">{{ a.name }}</option>
-                }
-              </select></label
-            ><label
-              ><input type="checkbox" [(ngModel)]="row.allocate" [disabled]="!!row.existing" />{{
-                t('imports.allocation')
-              }}</label
-            >
-          } @else {
-            <div class="control-label">
-              {{ t('imports.category') }}
-              <app-entity-combobox
-                [(ngModel)]="row.category"
-                [accessibleLabel]="t('imports.category')"
-                [options]="categoryOptions(row.type)"
-                [recentKey]="'categories-' + row.type"
-                [placeholder]="t('operations.typeACategoryName')"
-                matchMode="contains"
-              />
-            </div>
-          }
-          @if (row.type !== 'income' && !row.existing && !row.allocate) {
-            <label
-              >{{ t('imports.fund')
-              }}<select [(ngModel)]="row.fund">
-                <option value="">{{ t('imports.none') }}</option>
-                @for (f of funds(); track f.id) {
-                  <option [value]="f.id">{{ f.name }}</option>
-                }
-              </select></label
-            >
-            @if (row.type === 'transfer' && row.fund) {
-              <label
-                >{{ t('imports.fundAmount') }}<input appDecimalInput [(ngModel)]="row.fundAmount"
-              /></label>
-            }
-          }
-          <label
-            >{{ t('imports.operationDescription')
-            }}<input [(ngModel)]="row.description" maxlength="2000"
-          /></label>
-          <button type="button" class="copy-description" (click)="copySourceDescription(row)">
-            {{ t('imports.copySourceDescription') }}
+            {{ filterLabel(mode) }} <span>{{ view.counts[mode] }}</span>
           </button>
-        </div>
+        }
+      </nav>
+      @if (view.counts.pending || view.counts.attention) {
+        <button type="button" class="jump" (click)="nextRow()">
+          {{ t(view.counts.attention ? 'imports.nextIssue' : 'imports.next') }} ↓
+        </button>
       }
-      <details class="source-details">
-        <summary>{{ t('imports.raw') }}</summary>
-        <dl>
-          <dt>{{ t('imports.sourceDate') }}</dt>
-          <dd>{{ row.source_date ? (row.source_date | textDate) : '—' }}</dd>
-          @for (value of row.raw; track $index) {
-            <dt>{{ headers()[$index] || $index + 1 }}</dt>
-            <dd>{{ value }}</dd>
+    </div>
+    @if (view.day; as day) {
+      <div class="daily">
+        <nav class="rail" [attr.aria-label]="t('imports.days')">
+          @for (d of view.days; track d.date) {
+            <button
+              type="button"
+              [attr.aria-pressed]="d.date === day.date"
+              (click)="chooseDay(d.date)"
+            >
+              <span class="dateBox">{{ d.date ? d.date.slice(-2) : '!' }}</span>
+              <span
+                ><strong>{{ d.date ? (d.date | textDate) : t('imports.noDate') }}</strong
+                ><small>{{ t('imports.left') }} · {{ d.pending }}</small></span
+              >
+            </button>
           }
-        </dl>
-      </details>
-    </fieldset>
-  }
-  @if (rows().length) {
-    <section class="panel review-summary">
+        </nav>
+        <section class="sheet">
+          <div class="dailyTitle" id="day-title" tabindex="-1">
+            <div>
+              @if (day.date) {
+                <small>{{ weekday(day.date) }}</small>
+              }
+              <h2>{{ day.date ? (day.date | textDate) : t('imports.noDate') }}</h2>
+            </div>
+            @let total = sourceTotal(day.rows, baseCurrency());
+            @if (total !== null) {
+              <div>
+                <small>{{ t('imports.subtotal') }}</small
+                ><strong>{{ total | money }} {{ currency }}</strong>
+              </div>
+            }
+          </div>
+          @for (group of view.dayGroups; track group.id) {
+            <div
+              tabindex="-1"
+              [id]="'merge-' + group.id"
+              class="merge-plan-group"
+              [class.problem]="!accepted(group)"
+            >
+              <strong
+                >{{ planDescription(group.id) || t('imports.planGroup') }} ·
+                {{ group.total | money }} {{ currency }}</strong
+              >
+              @if (group.compatible) {
+                <label>
+                  <input
+                    type="checkbox"
+                    [checked]="accepted(group)"
+                    (change)="approve(group, $any($event.target).checked)"
+                    [disabled]="busy()"
+                  />
+                  {{ t('imports.mergePlanRows', { rows: groupRowNumbers(group.rows) }) }} ·
+                  {{ group.rows[0].date | textDate }}
+                </label>
+                <small>{{
+                  t('imports.mergedDescription', { description: planDescription(group.id) || '—' })
+                }}</small>
+              } @else {
+                <span class="field-error" role="alert">{{ group.problem }}</span>
+              }
+              <div class="members">
+                @for (member of group.rows; track member.row) {
+                  <button type="button" class="link" (click)="edit(member)" [disabled]="busy()">
+                    {{ t('imports.rowNumber', { row: member.row }) }} ·
+                    {{ member.date | textDate }} · {{ member.amount | money }} {{ currency }}
+                  </button>
+                }
+              </div>
+            </div>
+          }
+          @for (row of day.rows; track row.row) {
+            @let group = view.groupFor.get(row.row);
+            @let issueKey = issue(row);
+            @let suggestion = view.suggestions.get(row.row);
+            <div
+              class="line"
+              [class.done]="row.imported_id"
+              [class.problem]="view.problems.has(row.row)"
+            >
+              <button
+                type="button"
+                class="purchase"
+                [id]="'review-' + row.row"
+                aria-haspopup="dialog"
+                (click)="edit(row)"
+                [disabled]="busy()"
+              >
+                <span class="time">{{ sourceTime(row) || '№ ' + row.row }}</span>
+                <span class="merchant">
+                  <strong>{{
+                    row.sourceDescription ||
+                      (row.error ? t('imports.unrecognized') : t('imports.unnamedRow'))
+                  }}</strong>
+                  <span class="sub" [class.chosen]="row.action !== 'skip'">{{
+                    rowLabel(row, suggestion)
+                  }}</span>
+                  @if (row.date && row.date !== row.source_date) {
+                    <span class="sub">{{ t('imports.date') }} · {{ row.date | textDate }}</span>
+                  }
+                  @if (issueKey) {
+                    <span class="warning">{{ t(issueKey) }}</span>
+                  }
+                  @if (group && !accepted(group)) {
+                    <span class="warning">{{ group.problem || t('imports.consentNote') }}</span>
+                  }
+                  @if (failedRow === row.row) {
+                    <span class="field-error">{{ error() }}</span>
+                  }
+                </span>
+                <ng-container *ngTemplateOutlet="signedAmount; context: { $implicit: row }" />
+              </button>
+              <div class="actions">
+                @if (row.imported_id) {
+                  @if (!row.imported_deleted) {
+                    <a routerLink="/operations" [queryParams]="{ focus: row.imported_id }">{{
+                      t('imports.open')
+                    }}</a>
+                  }
+                } @else if (!isPending(row)) {
+                  @if (group && !accepted(group)) {
+                    <button class="link" type="button" (click)="showGroup(group)">
+                      {{ t('imports.showGroup') }} ↑
+                    </button>
+                  }
+                  <button
+                    type="button"
+                    class="link"
+                    [disabled]="busy()"
+                    (click)="quick(row, 'undo')"
+                  >
+                    {{ t('imports.undo') }}
+                  </button>
+                } @else {
+                  @if (!row.error) {
+                    @if (possibleDuplicate(row)) {
+                      <button
+                        type="button"
+                        class="suggest"
+                        [disabled]="busy()"
+                        (click)="edit(row, 'existing')"
+                      >
+                        {{ t('imports.existing') }}
+                      </button>
+                    } @else {
+                      <button
+                        type="button"
+                        [class]="suggestion ? 'suggest' : 'secondary'"
+                        [disabled]="busy()"
+                        (click)="quick(row, 'plan')"
+                      >
+                        <svg viewBox="0 0 24 24" aria-hidden="true">
+                          <rect x="3" y="5" width="18" height="16" rx="3" />
+                          <path d="M7 3v4m10-4v4M3 11h18M8 16l3 2 5-4" /></svg
+                        >{{ t('imports.byPlan') }}
+                      </button>
+                    }
+                    <button
+                      type="button"
+                      class="secondary"
+                      [disabled]="busy()"
+                      (click)="quick(row, 'new')"
+                    >
+                      + {{ t('imports.quickNew') }}
+                    </button>
+                  }
+                  <button
+                    type="button"
+                    class="plain"
+                    [disabled]="busy()"
+                    (click)="quick(row, 'skip')"
+                  >
+                    {{ t('imports.skip') }}
+                  </button>
+                }
+                <button
+                  type="button"
+                  class="plain pencil"
+                  aria-haspopup="dialog"
+                  [disabled]="busy()"
+                  [attr.aria-label]="t('imports.editRow', { row: row.row })"
+                  (click)="edit(row)"
+                >
+                  <svg viewBox="0 0 24 24" aria-hidden="true">
+                    <path
+                      d="M14 5 19 10 9 20 4 21 5 16ZM14 5l2-2a2 2 0 0 1 3 0l2 2a2 2 0 0 1 0 3l-2 2"
+                    />
+                  </svg>
+                </button>
+              </div>
+            </div>
+          }
+          @let index = view.days.indexOf(day);
+          @if (view.days.length > 1) {
+            <div class="pager">
+              <button
+                type="button"
+                class="secondary"
+                [disabled]="!index"
+                (click)="chooseDay(view.days[index - 1].date)"
+              >
+                ← {{ t('imports.prevDay') }}
+              </button>
+              <button
+                type="button"
+                class="secondary"
+                [disabled]="index === view.days.length - 1"
+                (click)="chooseDay(view.days[index + 1].date)"
+              >
+                {{ t('imports.nextDay') }} →
+              </button>
+            </div>
+          }
+        </section>
+      </div>
+    } @else {
+      <p class="empty-state">{{ t('imports.emptyReview') }}</p>
+    }
+    <section class="panel review-summary" tabindex="-1" id="review-summary">
       <h2>{{ t('imports.selected', { count: selected().length }) }}</h2>
+      <p>{{ t('imports.periodDraft') }}</p>
       <p class="hint">{{ t('imports.review') }}</p>
       <dl class="period-summary">
         <dt>{{ t('imports.importPeriod') }}</dt>
@@ -418,62 +523,317 @@
       @if (hasPostingOutsideImportPeriod()) {
         <p class="period-warning" role="alert">{{ t('imports.postingOutsideImportPeriod') }}</p>
       }
-      @for (group of planGroups(); track group.id) {
-        <div class="merge-plan-group">
-          <label>
-            <input
-              type="checkbox"
-              [(ngModel)]="mergePlans[group.id]"
-              [disabled]="busy() || !group.compatible"
-            />
-            {{ t('imports.mergePlanRows', { rows: groupRowNumbers(group.rows) }) }}
-          </label>
-          <p>
-            {{ group.total | money }} {{ currencySymbol(baseCurrency()) }} ·
-            {{ group.rows[0].date | textDate }}
-          </p>
-          <p class="hint">
-            {{
-              t('imports.mergedDescription', {
-                description: planDescription(group.id) || '—',
-              })
-            }}
-          </p>
-          @if (!group.compatible) {
-            <p class="field-error">{{ t('imports.groupError') }}</p>
+      @if (view.counts.pending) {
+        <p>{{ t('imports.unfinished', { count: view.counts.pending }) }}</p>
+      }
+      @for (group of view.groups; track group.id) {
+        <div class="summary-group">
+          <strong
+            >{{ planDescription(group.id) }} · {{ group.total | money }} {{ currency }}</strong
+          >
+          <button type="button" class="link" (click)="showGroup(group)">
+            {{ accepted(group) ? '✓ ' : ''
+            }}{{ t('imports.mergePlanRows', { rows: groupRowNumbers(group.rows) }) }}
+          </button>
+          @if (!accepted(group)) {
+            <p class="field-error">{{ group.problem || t('imports.consentNeeded') }}</p>
           }
         </div>
       }
       @if (selected().length) {
-        <h3>{{ t('imports.postingOrder') }}</h3>
-        <ol class="posting-order">
-          @for (row of postingOrder(); track row.row) {
-            <li>{{ row.row }} · {{ row.date | textDate }}</li>
-          }
-        </ol>
+        <details>
+          <summary>{{ t('imports.postingOrder') }} · {{ selected().length }}</summary>
+          <ol class="posting-order">
+            @for (row of postingOrder(); track row.row) {
+              <li>
+                <button type="button" class="link" (click)="goTo(row)">
+                  {{ row.row }} · {{ row.date | textDate }}
+                </button>
+                {{ row.sourceDescription }} ·
+                <ng-container *ngTemplateOutlet="signedAmount; context: { $implicit: row }" />
+              </li>
+            }
+          </ol>
+        </details>
         <h3>{{ t('imports.effect') }}</h3>
       } @else {
         <p class="empty-selection">{{ t('imports.noSelection') }}</p>
       }
-      @for (effect of effects(); track effect.name) {
+      @for (effect of effects(); track $index) {
         <p>{{ effect.name }}: {{ effect.amount | money }} {{ currencySymbol(baseCurrency()) }}</p>
       }
-      <button type="button" (click)="submit()" [disabled]="busy() || !selected().length">
+      <a routerLink="/operations" class="journal-link">{{ t('operations.operationJournal') }}</a>
+      <button
+        type="button"
+        (click)="submit()"
+        [disabled]="busy() || invalidPeriod || !selected().length"
+      >
         {{ t('imports.confirm') }}
       </button>
     </section>
   }
   @if (results().length) {
-    <section role="status">
-      <h2>{{ t('imports.done') }}</h2>
-      @for (result of results(); track result.row) {
-        <p>
-          {{ result.row }} ·
-          <a routerLink="/operations" [queryParams]="{ focus: result.operation_id }">{{
-            t('imports.open')
-          }}</a>
-        </p>
-      }
+    <section role="status" id="posted-results" tabindex="-1">
+      @let posted = postedOperations();
+      <h2>{{ t('imports.done', { rows: results().length, operations: posted.length }) }}</h2>
+      <div class="posted-links">
+        @for (result of posted; track result.id) {
+          <p>
+            {{ result.rows.join(', ') }} ·
+            <a routerLink="/operations" [queryParams]="{ focus: result.id }">{{
+              t('imports.open')
+            }}</a>
+          </p>
+        }
+      </div>
     </section>
+  }
+  <ng-template #signedAmount let-row>
+    @if (row.amount) {
+      <strong class="amount" [class.credit]="row.statementDirection === 'income'">
+        <span class="sr-only">{{
+          t(row.statementDirection === 'income' ? 'imports.income' : 'imports.expense')
+        }}</span
+        >{{ (row.statementDirection === 'income' ? '+' : '-') + row.amount | money }}
+        {{ currencySymbol(row.currency || baseCurrency()) }}
+      </strong>
+    } @else {
+      <small>{{ t('imports.invalidAmount') }}</small>
+    }
+  </ng-template>
+  @if (draft; as row) {
+    <div
+      class="modal-backdrop"
+      role="presentation"
+      (animate.enter)="motion.enter($event, 'modal')"
+      (animate.leave)="motion.leave($event, 'modal')"
+    >
+      <section
+        class="modal-card review-dialog"
+        role="dialog"
+        tabindex="-1"
+        aria-modal="true"
+        aria-labelledby="row-title"
+        appModalFocus
+        (modalEscape)="dismiss()"
+      >
+        <div class="modal-header">
+          <div>
+            <small
+              >{{ t('imports.rowNumber', { row: row.row }) }} ·
+              {{ row.source_date ? (row.source_date | textDate) : t('imports.noDate') }}
+              {{ sourceTime(row) }}</small
+            >
+            <h2 id="row-title">{{ row.sourceDescription || t('imports.unnamedRow') }}</h2>
+            <ng-container *ngTemplateOutlet="signedAmount; context: { $implicit: row }" />
+          </div>
+          <button
+            type="button"
+            class="modal-close"
+            [attr.aria-label]="t('accounts.close')"
+            (click)="dismiss()"
+          >
+            ×
+          </button>
+        </div>
+        <fieldset class="row" [disabled]="fetching()">
+          @if (row.imported_deleted) {
+            <p>{{ t('imports.deleted') }}</p>
+          }
+          @if (row.imported_id && !row.imported_deleted) {
+            <p>
+              {{ t('imports.imported') }}
+              <a [routerLink]="'/operations'" [queryParams]="{ focus: row.imported_id }">{{
+                t('imports.open')
+              }}</a>
+            </p>
+          }
+          @if (row.error) {
+            <p role="alert" class="form-error">{{ t('imports.invalidRow') }}</p>
+          }
+          @if (row.date_error) {
+            <p role="alert" class="form-error">{{ t('imports.invalidSourceDate') }}</p>
+          }
+          @if (!row.imported_id) {
+            @if (possibleDuplicate(row)) {
+              <p class="warning">{{ t('imports.duplicateHint') }}</p>
+            }
+            <label class="row-action"
+              >{{ t('imports.action')
+              }}<select [(ngModel)]="row.action" (change)="changeAction(row)">
+                <option value="skip">{{ t('imports.skip') }}</option>
+                <option value="new" [disabled]="!!row.error">{{ t('imports.new') }}</option>
+                <option value="plan" [disabled]="!!row.error">{{ t('imports.plan') }}</option>
+                <option value="existing" [disabled]="!!row.error">
+                  {{ t('imports.existing') }}
+                </option>
+              </select></label
+            >
+          }
+          @if (!row.imported_id && row.action !== 'skip') {
+            <p class="source-description">
+              <strong>{{ t('imports.sourceDescription') }}:</strong>
+              {{ row.sourceDescription || t('imports.unnamedRow') }}
+            </p>
+            <div class="fields">
+              @if (row.action === 'plan') {
+                <div class="control-label plan-candidate">
+                  {{ t('imports.plan') }}
+                  <app-entity-combobox
+                    [(ngModel)]="row.plan"
+                    (ngModelChange)="selectPlan(row)"
+                    [accessibleLabel]="t('imports.plan')"
+                    [options]="candidateOptions(row, 'plans')"
+                    [recentKey]="'import-plans-' + row.row"
+                    [placeholder]="t('imports.candidateSearch')"
+                    [emptyLabel]="t('imports.noCandidates')"
+                    [allowEmpty]="true"
+                    [showOptionsWhenEmpty]="true"
+                    matchMode="contains"
+                  />
+                </div>
+              }
+              @if (row.action === 'existing' || row.action === 'plan') {
+                <div class="control-label existing-candidate">
+                  {{ t('imports.existing') }}
+                  <app-entity-combobox
+                    [(ngModel)]="row.existing"
+                    (ngModelChange)="selectExisting(row)"
+                    [accessibleLabel]="t('imports.existing')"
+                    [options]="candidateOptions(row, 'facts')"
+                    [recentKey]="'import-facts-' + row.row"
+                    [placeholder]="t('imports.candidateSearch')"
+                    [emptyLabel]="t('imports.noCandidates')"
+                    [allowEmpty]="true"
+                    [showOptionsWhenEmpty]="true"
+                    matchMode="contains"
+                  />
+                </div>
+              }
+              <label class="candidate-window"
+                >{{ t('imports.window')
+                }}<input
+                  type="number"
+                  min="0"
+                  max="3660"
+                  [(ngModel)]="row.windowDays"
+                  (change)="changeCandidateWindow(row)"
+              /></label>
+              <label
+                >{{ t('imports.date')
+                }}<input
+                  type="date"
+                  [(ngModel)]="row.date"
+                  [max]="today"
+                  (change)="changeFactDate(row)"
+              /></label>
+              <label
+                >{{ t('imports.type')
+                }}<select [(ngModel)]="row.type">
+                  <option value="income">{{ t('imports.income') }}</option>
+                  <option value="expense">{{ t('imports.expense') }}</option>
+                  <option value="transfer">{{ t('imports.transfer') }}</option>
+                </select></label
+              >
+              <label
+                >{{ t('imports.source')
+                }}<select [(ngModel)]="row.account">
+                  <option value="">{{ t('imports.choose') }}</option>
+                  @for (a of accounts(); track a.id) {
+                    <option [value]="a.id">{{ a.name }}</option>
+                  }
+                </select></label
+              >
+              @if (row.type === 'transfer') {
+                <label
+                  >{{ t('imports.destination')
+                  }}<select [(ngModel)]="row.destination">
+                    <option value="">{{ t('imports.choose') }}</option>
+                    @for (a of accounts(); track a.id) {
+                      <option [value]="a.id">{{ a.name }}</option>
+                    }
+                  </select></label
+                ><label
+                  ><input
+                    type="checkbox"
+                    [(ngModel)]="row.allocate"
+                    [disabled]="!!row.existing"
+                  />{{ t('imports.allocation') }}</label
+                >
+              } @else {
+                <div class="control-label category-candidate">
+                  {{ t('imports.category') }}
+                  <app-entity-combobox
+                    [(ngModel)]="row.category"
+                    [accessibleLabel]="t('imports.category')"
+                    [options]="categoryOptions(row.type)"
+                    [recentKey]="'categories-' + row.type"
+                    [placeholder]="t('operations.typeACategoryName')"
+                    matchMode="contains"
+                  />
+                </div>
+              }
+              @if (row.type !== 'income' && !row.existing && !row.allocate) {
+                <label
+                  >{{ t('imports.fund')
+                  }}<select [(ngModel)]="row.fund">
+                    <option value="">{{ t('imports.none') }}</option>
+                    @for (f of funds(); track f.id) {
+                      <option [value]="f.id">{{ f.name }}</option>
+                    }
+                  </select></label
+                >
+                @if (row.type === 'transfer' && row.fund) {
+                  <label
+                    >{{ t('imports.fundAmount')
+                    }}<input appDecimalInput [(ngModel)]="row.fundAmount"
+                  /></label>
+                }
+              }
+              <label
+                >{{ t('imports.operationDescription')
+                }}<input [(ngModel)]="row.description" maxlength="2000"
+              /></label>
+              <button
+                type="button"
+                class="secondary copy-description"
+                (click)="copySourceDescription(row)"
+              >
+                {{ t('imports.copySourceDescription') }}
+              </button>
+            </div>
+          } @else if (row.description) {
+            <p>{{ t('imports.description') }} · {{ row.description }}</p>
+          }
+          <details class="source-details" [open]="!!row.imported_id || !!row.error">
+            <summary>{{ t('imports.raw') }}</summary>
+            <dl>
+              <dt>{{ t('imports.sourceDate') }}</dt>
+              <dd>{{ row.source_date ? (row.source_date | textDate) : '—' }}</dd>
+              @for (value of row.raw; track $index) {
+                <dt>{{ headers()[$index] || $index + 1 }}</dt>
+                <dd>{{ value }}</dd>
+              }
+            </dl>
+          </details>
+        </fieldset>
+        @if (fetching()) {
+          <p role="status">{{ t('imports.loading') }}</p>
+        }
+        @if (!row.imported_id) {
+          <div class="dialog-actions">
+            @if (modalError(); as problem) {
+              <p role="alert" class="form-error">{{ problem }}</p>
+            }
+            <button type="button" class="secondary" (click)="dismiss()">
+              {{ t('scheduling.cancel') }}
+            </button>
+            <button type="button" [disabled]="fetching()" (click)="saveDraft(row)">
+              {{ t('operations.apply') }}
+            </button>
+          </div>
+        }
+      </section>
+    </div>
   }
 </section>

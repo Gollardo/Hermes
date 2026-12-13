@@ -68,6 +68,8 @@ describe('Statement import', () => {
     expect(page.rows().length).toBe(1);
     expect(page.rows()[0].source_date).toBe('2026-01-02');
     expect(page.rows()[0].date).toBe('2026-01-02');
+    fixture.nativeElement.querySelector('.purchase').click();
+    fixture.detectChanges();
     expect(fixture.nativeElement.textContent).toContain('pending');
     expect(page.selected()).toHaveLength(0);
     http.expectNone('/api/v1/imports/commit');
@@ -218,6 +220,7 @@ describe('Statement import', () => {
     expect(row.description).toBe('');
     row.action = 'new';
     page.rows.set([...page.rows()]);
+    fixture.nativeElement.querySelector('.purchase').click();
     fixture.detectChanges();
     expect(fixture.nativeElement.textContent).toContain('Исходное описание');
     expect(fixture.nativeElement.textContent).toContain('Описание операции');
@@ -257,6 +260,7 @@ describe('Statement import', () => {
         parent_id: 'housing',
       },
     ]);
+    fixture.nativeElement.querySelector('.purchase').click();
     fixture.detectChanges();
 
     const combobox = fixture.nativeElement.querySelector('.row app-entity-combobox') as HTMLElement;
@@ -272,6 +276,8 @@ describe('Statement import', () => {
     expect(options[1].textContent).toContain('Жильё → Коммунальные услуги');
     expect(options[1].classList).toContain('nested');
     options[1].click();
+    expect(page.draft?.category).toBe('utilities');
+    page.saveDraft(page.draft!);
     expect(page.rows()[0].category).toBe('utilities');
   });
   it('searches row candidates with suggestions first and preserves the reviewed draft', () => {
@@ -314,6 +320,8 @@ describe('Statement import', () => {
     expect(row.category).toBe('category');
     expect(row.description).toContain('very long descriptive label');
 
+    fixture.nativeElement.querySelector('.purchase').click();
+    fixture.detectChanges();
     const combobox = fixture.nativeElement.querySelector(
       '.plan-candidate app-entity-combobox',
     ) as HTMLElement;
@@ -573,7 +581,7 @@ describe('Statement import', () => {
     expect(fixture.nativeElement.textContent).toContain('Coffee');
     page.submit();
     http.expectNone('/api/v1/imports/commit');
-    page.mergePlans['plan'] = true;
+    page.approve(page.planGroups()[0], true);
     page.submit();
     const req = http.expectOne('/api/v1/imports/commit');
     expect(req.request.body.merge_plan_rows).toEqual([[2, 3]]);
@@ -588,17 +596,23 @@ describe('Statement import', () => {
     });
     expect(page.selected()).toHaveLength(0);
     expect(page.rows().every((r) => r.imported_id === 'merged')).toBe(true);
+    expect(page.postedOperations()).toEqual([{ id: 'merged', rows: [2, 3] }]);
+    fixture.detectChanges();
+    fixture.nativeElement.querySelector('.purchase').click();
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('.review-dialog .fields')).toBeNull();
   });
 
   it('rejects incompatible group dates and preserves its review after server failure', () => {
     const page = preview();
     const first = { ...page.rows()[0], action: 'plan', plan: 'plan', category: 'category' };
     page.rows.set([first, { ...first, row: 3, date: '2026-01-03' }]);
-    page.mergePlans['plan'] = true;
+    page.approve(page.planGroups()[0], true);
     page.submit();
     http.expectNone('/api/v1/imports/commit');
     expect(page.planGroups()[0].compatible).toBe(false);
     page.rows()[1].date = first.date;
+    page.approve(page.planGroups()[0], true);
     page.submit();
     http
       .expectOne('/api/v1/imports/commit')
@@ -607,8 +621,180 @@ describe('Statement import', () => {
         { status: 422, statusText: 'Conflict' },
       );
     expect(page.selected()).toHaveLength(2);
-    expect(page.mergePlans['plan']).toBe(true);
+    expect(page.accepted(page.planGroups()[0])).toBe(true);
     expect(page.results()).toHaveLength(0);
+  });
+
+  it('keeps the whole batch when browsing days and filters, without expanding rows', () => {
+    const page = preview([
+      statementRow(2, '2026-01-03'),
+      {
+        ...statementRow(3, '2026-01-02'),
+        raw: ['', '', '2026-01-02 09:37:00'],
+        amount: '1000.1250',
+      },
+      { ...statementRow(4, '2026-01-02'), amount: '450.1234', type: 'income' },
+    ]);
+    const root: HTMLElement = fixture.nativeElement;
+    expect(root.querySelectorAll('.line')).toHaveLength(2);
+    expect(root.querySelector('.sheet')?.textContent).toContain('09:37');
+    expect(root.querySelector('.sheet')?.textContent).toContain('-1 000,13');
+    expect(root.querySelector('.sheet')?.textContent).toContain('+450,12');
+    expect(root.querySelector('.sheet')?.textContent).toContain('-550,00');
+    expect(root.querySelector('.sheet')?.textContent).not.toContain('Coffee 2');
+    root.querySelector<HTMLButtonElement>('.purchase')!.click();
+    fixture.detectChanges();
+    expect(root.querySelector('.line .source-details')).toBeNull();
+    expect(root.querySelector('[role=dialog] .source-details')).not.toBeNull();
+    page.draft!.description = 'Discard this edit';
+    page.dismiss();
+    expect(page.rows()[1].description).toBe('');
+    page.rows()[1].category = 'category';
+    page.quick(page.rows()[1], 'new');
+    page.quick(page.rows()[2], 'skip');
+    expect(page.review().counts.pending).toBe(1);
+    page.chooseDay('2026-01-03');
+    page.rows()[0].category = 'category';
+    page.quick(page.rows()[0], 'new');
+    page.showFilter('pending');
+    expect(page.review().days).toHaveLength(0);
+    page.submit();
+    const req = http.expectOne('/api/v1/imports/commit');
+    expect(req.request.body.decisions.map((r: { row: number }) => r.row)).toEqual([3, 2]);
+    expect(req.request.body.merge_plan_rows).toEqual([]);
+    req.flush(
+      { detail: { code: 'import_conflict', row: 3 } },
+      { status: 409, statusText: 'Conflict' },
+    );
+    expect(page.review().day?.date).toBe('2026-01-02');
+    expect(page.review().problems.has(3)).toBe(true);
+    page.quick(page.rows()[2], 'undo');
+    expect(page.review().problems.has(3)).toBe(true);
+    expect(page.error()).toBeTruthy();
+    expect(page.selected()).toHaveLength(2);
+  });
+
+  it('reuses reviewed labels only for a unique eligible plan and revokes consent when membership changes', () => {
+    const coffee = (id: string, date: string) => ({
+      id,
+      date,
+      description: 'Кофе',
+      amount: '400',
+      type: 'expense',
+      direction: 'expense',
+      category_id: 'category',
+      version: 1,
+      reasons: ['date'],
+    });
+    const plans = [coffee('a', '2026-01-02'), coffee('b', '2026-01-03')];
+    const page = preview(
+      ['160.1250', '90', '300.3210', '580', '450', '90'].map((amount, i) => ({
+        ...statementRow(i + 2, i < 3 ? '2026-01-02' : '2026-01-03'),
+        amount,
+        description: i === 4 ? 'Market' : 'IP 217',
+        plans,
+        facts: i === 5 ? [{ ...plans[1], id: 'duplicate', reasons: ['amount'] }] : [],
+      })),
+    );
+    expect(page.review().suggestions.get(2)).toBeUndefined();
+    page.quick(page.rows()[0], 'plan');
+    expect(page.draft?.action).toBe('plan');
+    page.draft!.plan = 'a';
+    page.selectPlan(page.draft!);
+    page.saveDraft(page.draft!);
+    expect(page.review().suggestions.get(3)?.id).toBe('a');
+    page.quick(page.rows()[1], 'plan');
+    page.approve(page.planGroups()[0], true);
+    page.quick(page.rows()[2], 'plan');
+    const group = page.planGroups()[0];
+    expect(group.total).toBe('550.4460');
+    expect(page.accepted(group)).toBe(false);
+    expect(page.review().counts.attention).toBe(3);
+    page.approve(group, true);
+    page.chooseDay('2026-01-03');
+    expect(page.review().suggestions.get(5)?.id).toBe('b');
+    expect(page.review().suggestions.get(6)).toBeUndefined();
+    expect(page.review().suggestions.get(7)).toBeUndefined();
+    page.quick(page.rows()[3], 'plan');
+    expect(page.selected()[3].amount).toBe('580');
+    expect(page.planGroups()).toHaveLength(1);
+    page.importPeriodStart = '2026-01-03';
+    page.periodChanged();
+    page.resetImportPeriod();
+    expect(page.accepted(page.planGroups()[0])).toBe(false);
+    page.submit();
+    http.expectNone('/api/v1/imports/commit');
+    page.approve(page.planGroups()[0], true);
+    page.submit();
+    const req = http.expectOne('/api/v1/imports/commit');
+    expect(req.request.body.merge_plan_rows).toEqual([[2, 3, 4]]);
+    req.flush({
+      results: [2, 3, 4, 5].map((row) => ({ row, operation_id: row === 5 ? 'second' : 'first' })),
+    });
+    expect(page.rows()[4].plans).toEqual([]);
+  });
+
+  it('keeps identical unplanned purchases separate and opens ambiguous plans for review', () => {
+    const plan = {
+      description: 'Coffee',
+      amount: '45',
+      date: '2026-01-02',
+      type: 'expense',
+      direction: 'expense',
+      category_id: 'category',
+      version: 1,
+      reasons: ['description'],
+    };
+    const page = preview(
+      [2, 3, 4].map((row) => ({
+        ...statementRow(row, plan.date),
+        description: 'COFFEE',
+        plans: [
+          { ...plan, id: 'a' },
+          { ...plan, id: 'b' },
+        ],
+      })),
+    );
+    page.quick(page.rows()[0], 'plan');
+    expect(page.draft?.plan).toBe('');
+    page.dismiss();
+    for (const row of page.rows()) page.quick(row, 'new');
+    expect(page.planGroups()).toHaveLength(0);
+    page.submit();
+    const req = http.expectOne('/api/v1/imports/commit');
+    expect(req.request.body.decisions).toHaveLength(3);
+    expect(req.request.body.merge_plan_rows).toEqual([]);
+    req.flush({ results: [] });
+  });
+
+  it('prioritizes conflicts across days and keeps undated rows available', () => {
+    const page = preview([
+      statementRow(2, '2026-01-01'),
+      statementRow(3, '2026-01-02'),
+      statementRow(4, '2026-01-03'),
+      { ...statementRow(5, ''), source_date: null, fact_date: null, date_error: 'invalid' },
+    ]);
+    for (const row of page.rows().slice(1, 3))
+      Object.assign(row, { action: 'plan', plan: 'same', category: 'category' });
+    expect(page.review().groups[0].problem).toContain('Дата факта');
+    page.nextRow();
+    expect(page.cursor).toBe(3);
+    page.nextRow();
+    expect(page.cursor).toBe(4);
+    page.showFilter('attention');
+    expect(page.review().days.map((d) => d.date)).toEqual(['2026-01-02', '2026-01-03', '']);
+    page.chooseDay('');
+    expect(page.review().day?.rows[0].row).toBe(5);
+    page.quick(page.rows()[3], 'skip');
+    expect(page.review().counts.attention).toBe(2);
+    page.rows()[2].date = '2026-01-02';
+    page.rows()[2].category = 'different';
+    expect(page.review().groups[0].problem).toContain('Категория');
+    page.rows()[2].category = 'category';
+    expect(page.review().groups[0].compatible).toBe(true);
+    expect(page.review().counts.attention).toBe(2);
+    page.approve(page.planGroups()[0], true);
+    expect(page.review().counts.attention).toBe(0);
   });
 
   it('keeps mapping values when format-specific controls are hidden and settings are collapsed', async () => {
@@ -637,9 +823,11 @@ describe('Statement import', () => {
     page.rows.set(page.rows().map((row) => ({ ...row, imported_id: 'fact' })));
     fixture.detectChanges();
     const element: HTMLElement = fixture.nativeElement;
+    fixture.nativeElement.querySelector('.purchase').click();
+    fixture.detectChanges();
     expect(element.querySelector('.row-action')).toBeNull();
     expect(element.querySelector('.source-details')).not.toBeNull();
-    expect(element.querySelector('.row a')?.getAttribute('href')).toContain('focus=fact');
+    expect(element.querySelector('.line a')?.getAttribute('href')).toContain('focus=fact');
     expect(element.textContent).toContain('изменения по счетам отсутствуют');
     expect(page.selected()).toHaveLength(0);
     http.expectNone('/api/v1/imports/commit');

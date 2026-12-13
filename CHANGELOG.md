@@ -38,6 +38,11 @@ assigned.
 
 ### Added
 
+- Review statements by day with signed amounts, bank descriptions, a separate
+  edit dialog and a draft summary across the selected period. Reuse reviewed
+  plan choices in the same preview. Show conflicts by the affected purchases
+  and require renewed consent when a proposed merge changes.
+
 - Filter statement review by an inclusive source-date period without discarding
   browser-draft edits. Review now shows excluded-row counts and a separate
   fact-date posting period, warning when corrected dates extend beyond the
