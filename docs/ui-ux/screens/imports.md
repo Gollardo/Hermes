@@ -1,5 +1,29 @@
 # Statement import
 
+## Disposable review prototype — 2026-12-13
+
+This branch compares [Recognize purchases without opening statement details](https://github.com/Gollardo/Hermes/issues/12)
+on the existing import route. Run `npm --prefix frontend run prototype:imports`
+after installing the existing frontend dependencies. Open the printed local URL.
+Use the floating switcher or the left and right arrow keys outside form fields.
+The development variants share one in-memory draft.
+
+- `?variant=A` shows a full week with collapsible day groups.
+- `?variant=B` shows one day with an outstanding count for each day.
+- `?variant=C` keeps a separate editor beside the list, moving editing into
+  the selected row on narrow screens.
+
+Try the three matching debits on Monday, the refund and corrected fact date
+on Tuesday, Friday's three unplanned purchases and the undated row.
+The date filter excludes rows from the draft total while retaining edits.
+Collapsing a day or filtering by review status only changes visibility.
+
+This is a synthetic, partially reviewed sample on a loopback-only host.
+The surrounding navigation is inert. Times and suggestions are fixtures.
+No bank file, live API, matching engine, merge consent or posting is involved.
+Reload resets the draft. The alternatives do not amend the accepted import
+contract.
+
 ## Visual refresh — 2026-09-26
 
 Setup field groups and the review summary adopt the shared surface hierarchy.

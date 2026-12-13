@@ -1,0 +1,389 @@
+<header class="page-header">
+  <div class="page-header-copy">
+    <h1>{{ l('heading') }}</h1>
+    <div class="scope">
+      <strong>{{ l('account') }}</strong> ·
+      <button class="link" [attr.aria-expanded]="showPeriod" (click)="showPeriod = !showPeriod">
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <rect x="3" y="5" width="18" height="16" rx="3" />
+          <path d="M7 3v4m10-4v4M3 11h18" />
+        </svg>
+        {{ excluded.length ? date(first) + ' – ' + date(last) + ' 2026' : l('week') }}
+        <span aria-hidden="true">⌄</span>
+      </button>
+    </div>
+  </div>
+  <div class="total" aria-live="polite">
+    <small>{{ l('ready') }} · {{ selected.length }}</small>
+    <strong>{{ effect }}</strong>
+  </div>
+</header>
+@if (showPeriod) {
+  <div class="range panel">
+    <label
+      >{{ l('from')
+      }}<select name="first" [(ngModel)]="first" (change)="period()">
+        @for (d of dates; track d) {
+          <option [ngValue]="d" [disabled]="d > last">{{ date(d) }}</option>
+        }
+      </select></label
+    >
+    <label
+      >{{ l('to')
+      }}<select name="last" [(ngModel)]="last" (change)="period()">
+        @for (d of dates; track d) {
+          <option [ngValue]="d" [disabled]="d < first">{{ date(d) }}</option>
+        }
+      </select></label
+    >
+    <small>{{ l('periodNote') }}</small>
+    <button class="secondary" (click)="showPeriod = false">{{ l('close') }}</button>
+  </div>
+}
+@if (excluded.length) {
+  <div class="notice" role="status">
+    <span
+      >{{ l('out') }} · {{ excluded.length }} &nbsp; {{ l('excluded') }} ·
+      {{ excluded.filter(ready).length }}</span
+    >
+    <button class="link" (click)="first = 7; last = 13; period()">{{ l('reset') }}</button>
+  </div>
+}
+<div class="tools" id="filters" tabindex="-1">
+  <nav [attr.aria-label]="l('status')">
+    @for (f of filters; track f) {
+      @if (f !== 'issue' || count(f) || filter === f) {
+        <button
+          class="tab"
+          [class.problem]="f === 'issue'"
+          [attr.aria-pressed]="filter === f"
+          (click)="show(f)"
+        >
+          {{ l(f) }} <span>{{ count(f) }}</span>
+        </button>
+      }
+    }
+  </nav>
+  <button class="jump" (click)="next()" [disabled]="!waiting.length">
+    {{ l(waiting.length ? 'nextRow' : 'done') }}
+    <span aria-hidden="true">{{ waiting.length ? '↓' : '✓' }}</span>
+  </button>
+</div>
+
+<ng-template #source let-r>
+  <span class="merchant">
+    <strong>{{ r.bank }}</strong>
+    <span
+      class="sub"
+      [class.warning]="invalid(r) || (r.match && r.action === 'todo')"
+      [class.chosen]="ready(r)"
+    >
+      {{ reason(r) }}
+      @if (r.date && r.date !== iso(r.day)) {
+        · {{ l('posted') }} {{ textDate(r.date) }}
+      }
+      @if (ready(r) && (r.date < iso(first) || r.date > iso(last))) {
+        <span class="warning"> · {{ l('outside') }}</span>
+      }
+      @if (partners(r).length > 1) {
+        <span class="warning"> · {{ l('pendingMerge') }}</span>
+      }
+    </span>
+  </span>
+</ng-template>
+<ng-template #amount let-r>
+  <span class="amount" [class.credit]="r.cents > 0">
+    <span class="sr-only">{{ l(r.cents > 0 ? 'credit' : 'debit') }}</span
+    >{{ money(r.cents) }}
+  </span>
+</ng-template>
+
+<ng-template #actions let-r let-full="full">
+  <div class="actions" [class.full]="full">
+    @if (r.action === 'history') {
+      <span class="quiet">✓ {{ l('saved') }}</span>
+    } @else if (r.action !== 'todo' && !full) {
+      <button class="link" (click)="decide(r, 'todo')">
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M9 5 4 10l5 5M4 10h10a6 6 0 0 1 6 6v2" />
+        </svg>
+        {{ l('undo') }}
+      </button>
+    } @else {
+      @if (invalid(r)) {
+        @if (!full) {
+          <button class="fix" (click)="open(r)">{{ l('fix') }}</button>
+        }
+      } @else {
+        @if (r.target) {
+          <button
+            class="suggest"
+            [attr.aria-pressed]="r.action === 'plan'"
+            (click)="decide(r, 'plan')"
+          >
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <rect x="3" y="5" width="18" height="16" rx="3" />
+              <path d="M7 3v4m10-4v4M3 11h18m4 5 3 2 6-5" />
+            </svg>
+            {{ l('plan') }}
+          </button>
+        }
+        @if (r.match) {
+          <button
+            class="suggest"
+            [attr.aria-pressed]="r.action === 'existing'"
+            (click)="decide(r, 'existing')"
+          >
+            {{ l('existing') }}
+          </button>
+        }
+        <button
+          class="secondary add"
+          [attr.aria-pressed]="r.action === 'new'"
+          (click)="decide(r, 'new')"
+        >
+          + {{ l(full ? 'manual' : 'new') }}
+        </button>
+      }
+      <button class="plain" [attr.aria-pressed]="r.action === 'skip'" (click)="decide(r, 'skip')">
+        {{ l('skip') }}
+      </button>
+      @if (full && r.action !== 'todo') {
+        <button class="link" (click)="decide(r, 'todo')">{{ l('undoChoice') }}</button>
+      }
+    }
+  </div>
+</ng-template>
+
+<ng-template #editorForm let-r>
+  <div class="editor" [id]="'editor-' + r.id" tabindex="-1">
+    <div class="editorTitle">
+      <strong
+        >{{ l('row') }} {{ r.id }} · {{ r.day ? date(r.day) : l('noDate') }} · {{ r.time }}</strong
+      >
+      <button class="link dismiss" (click)="close(r)">{{ l('close') }} ×</button>
+    </div>
+    @if (variant === 'C') {
+      <strong class="big">{{ money(r.cents) }}</strong>
+      <strong class="bankname">{{ r.bank }}</strong>
+      <span [class.warning]="invalid(r)">{{ reason(r) }}</span>
+    }
+    @if (r.action !== 'history') {
+      @if (!r.day) {
+        <span class="warning">{{ l('unknown') }}</span>
+      }
+      <div class="fields">
+        <label
+          >{{ l('posted') }}
+          <input
+            type="date"
+            (focus)="editor = r.id"
+            [id]="'date-' + r.id"
+            max="2026-12-13"
+            name="fact"
+            [(ngModel)]="r.date"
+          />
+        </label>
+        @if (r.action !== 'existing') {
+          <label
+            >{{ l('category') }}
+            <select name="category" [(ngModel)]="r.category">
+              @for (c of r.cents > 0 ? ['refund', 'income'] : categories; track c) {
+                <option [ngValue]="c">{{ l($any(c)) }}</option>
+              }
+            </select>
+          </label>
+        }
+        @if (r.action === 'new' || r.action === 'todo') {
+          <label class="wide"
+            >{{ l('name') }}
+            <input name="memo" [(ngModel)]="r.memo" [placeholder]="l('memo')" />
+          </label>
+        }
+      </div>
+      @if (invalid(r)) {
+        <span class="warning">{{ l('bad') }}</span>
+      }
+      @if (partners(r).length > 1) {
+        <div class="note">
+          {{ l('group') }} · {{ partners(r).length }} · {{ total(partners(r)) }}<br />{{
+            l('pendingMerge')
+          }}
+        </div>
+      }
+      @if (r.target && (variant !== 'C' || r.action !== 'todo')) {
+        <small
+          >{{ l('target') }} {{ date(r.day) }} · {{ l(r.target) }} ·
+          {{ money(r.estimate, false) }}</small
+        >
+      }
+      @if (r.match) {
+        <small
+          >{{ l('probable') }} · {{ date(r.day) }} · {{ l(r.category) }} ·
+          {{ money(r.cents) }}</small
+        >
+      }
+      <ng-container *ngTemplateOutlet="actions; context: { $implicit: r, full: true }" />
+    }
+    <details>
+      <summary>{{ l('raw') }}</summary>
+      <p>
+        {{ r.day ? textDate(iso(r.day)) : '31.11.2026' }} · {{ r.time }} · {{ money(r.cents)
+        }}<br />{{ r.bank }}
+      </p>
+    </details>
+  </div>
+</ng-template>
+
+<ng-template #line let-r>
+  <div
+    class="line"
+    [class.current]="cursor === r.id"
+    [class.done]="r.action === 'history'"
+    [class.expanded]="editor === r.id"
+  >
+    <button
+      class="purchase"
+      [id]="'row-' + r.id"
+      (click)="open(r)"
+      [attr.aria-expanded]="editor === r.id"
+    >
+      <span class="time">{{ r.time }}</span>
+      <ng-container *ngTemplateOutlet="source; context: { $implicit: r }" />
+      <ng-container *ngTemplateOutlet="amount; context: { $implicit: r }" />
+    </button>
+    <ng-container *ngTemplateOutlet="actions; context: { $implicit: r }" />
+    <button
+      class="chevron"
+      [attr.aria-label]="l('details') + ' ' + r.id"
+      [attr.aria-expanded]="editor === r.id"
+      (click)="open(r)"
+    >
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6" /></svg>
+    </button>
+  </div>
+  @if (editor === r.id) {
+    <ng-container *ngTemplateOutlet="editorForm; context: { $implicit: r }" />
+  }
+</ng-template>
+
+@if (!visible.length) {
+  <div class="empty-state">
+    {{ l('empty') }} <button class="link" (click)="show('all')">{{ l('clear') }}</button>
+  </div>
+} @else {
+  @switch (variant) {
+    @case ('A') {
+      <section class="week sheet">
+        @for (d of days; track d; let firstDay = $first) {
+          <section class="block">
+            <div class="band">
+              <button class="day" (click)="fold(d)" [attr.aria-expanded]="!collapsed.has(d)">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6" /></svg>
+                <strong>{{ date(d) }}</strong
+                ><span>{{ weekday(d) }}</span>
+                <small>{{ l('rows') }} · {{ list(d).length }}</small>
+                @if (collapsed.has(d)) {
+                  <span class="collapsed">{{ l('left') }} · {{ left(d) }}</span>
+                }
+              </button>
+              @if (firstDay) {
+                <button class="link" (click)="toggleDays()">
+                  {{ l(collapsed.size === days.length ? 'openAll' : 'foldAll') }}
+                </button>
+              }
+            </div>
+            @if (!collapsed.has(d)) {
+              @for (r of list(d); track r.id) {
+                <ng-container *ngTemplateOutlet="line; context: { $implicit: r }" />
+              }
+            }
+          </section>
+        }
+      </section>
+    }
+    @case ('B') {
+      <div class="daily">
+        <nav class="rail" [attr.aria-label]="l('dayRail')">
+          @for (d of days; track d) {
+            <button [attr.aria-pressed]="d === day" (click)="selectDay(d)">
+              <span class="dateBox">{{ d || '!' }}</span>
+              <span
+                ><strong>{{ d ? weekday(d) : l('noDate') }}</strong
+                ><small>{{ l('left') }} · {{ left(d) }}</small></span
+              >
+            </button>
+          }
+        </nav>
+        <section class="sheet">
+          <div class="dailyTitle" id="day-title" tabindex="-1">
+            <div>
+              <small>{{ weekday(day) }}</small>
+              <h2>{{ date(day) }}</h2>
+            </div>
+            <div>
+              <small>{{ l('dayTotal') }}</small
+              ><strong>{{ total(list(day)) }}</strong>
+            </div>
+          </div>
+          @for (r of list(day); track r.id) {
+            <ng-container *ngTemplateOutlet="line; context: { $implicit: r }" />
+          }
+          <div class="pager">
+            <button
+              class="secondary"
+              [disabled]="days.indexOf(day) === 0"
+              (click)="selectDay(days[days.indexOf(day) - 1])"
+            >
+              ← {{ l('earlier') }}
+            </button>
+            <button
+              class="secondary"
+              [disabled]="days.indexOf(day) === days.length - 1"
+              (click)="selectDay(days[days.indexOf(day) + 1])"
+            >
+              {{ l('later') }} →
+            </button>
+          </div>
+        </section>
+      </div>
+    }
+    @case ('C') {
+      <div class="split">
+        <section class="sheet">
+          @for (d of days; track d) {
+            <section class="block">
+              <div class="band static">
+                <strong>{{ date(d) }}</strong
+                ><span>{{ weekday(d) }}</span
+                ><small>{{ l('rows') }} · {{ list(d).length }}</small>
+              </div>
+              @for (r of list(d); track r.id) {
+                <button
+                  class="purchase"
+                  [id]="'row-' + r.id"
+                  [attr.aria-current]="r.id === current.id ? 'true' : null"
+                  (click)="open(r)"
+                >
+                  <span class="time">{{ r.time }}</span>
+                  <ng-container *ngTemplateOutlet="source; context: { $implicit: r }" />
+                  <ng-container *ngTemplateOutlet="amount; context: { $implicit: r }" />
+                </button>
+                @if (r.id === editor && compact()) {
+                  <ng-container *ngTemplateOutlet="editorForm; context: { $implicit: r }" />
+                }
+              }
+            </section>
+          }
+        </section>
+        @if (!compact()) {
+          <aside class="sheet">
+            <ng-container *ngTemplateOutlet="editorForm; context: { $implicit: current }" />
+          </aside>
+        }
+      </div>
+    }
+  }
+}
+<p class="sample">{{ l('demoInfo') }}</p>
+<app-prototype-switcher [label]="variant + ' · ' + l(variant)" (step)="switchLayout($event)" />

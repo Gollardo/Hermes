@@ -1,3 +1,4 @@
+import { ReviewPrototype } from './review-prototype';
 import { HttpClient } from '@angular/common/http';
 import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
@@ -95,12 +96,23 @@ interface Preview {
 }
 @Component({
   selector: 'app-imports-page',
-  imports: [FormsModule, RouterLink, MoneyPipe, DecimalInput, DateTextPipe, EntityCombobox],
+  imports: [
+    ReviewPrototype,
+    FormsModule,
+    RouterLink,
+    MoneyPipe,
+    DecimalInput,
+    DateTextPipe,
+    EntityCombobox,
+  ],
   templateUrl: './imports.html',
   styleUrl: './imports.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class ImportsPage {
+  readonly prototype =
+    !environment.production &&
+    /^[ABC]$/.test(new URLSearchParams(location.search).get('variant') ?? '');
   readonly t = t;
   readonly currencySymbol = currencySymbol;
   readonly baseCurrency = signal('');

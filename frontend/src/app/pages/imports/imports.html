@@ -1,479 +1,485 @@
-<section class="imports-page">
-  <header class="page-header">
-    <div class="page-header-copy">
-      <h1>{{ t('imports.title') }}</h1>
-      <p>{{ t('imports.intro') }}</p>
-    </div>
-    <a class="button-link secondary journal-link" routerLink="/operations">{{
-      t('operations.operationJournal')
-    }}</a>
-  </header>
-  @if (error(); as message) {
-    <p role="alert" class="form-error">{{ message }}</p>
-  }
-  @if (notice(); as message) {
-    <p role="status" class="form-success">{{ message }}</p>
-  }
-  <fieldset class="panel import-setup" [disabled]="busy()" [attr.aria-label]="t('imports.file')">
-    <label class="file-field"
-      >{{ t('imports.file') }}
-      <input
-        type="file"
-        accept=".csv,.xlsx"
-        aria-describedby="import-limit"
-        (change)="upload($event)"
-      />
-    </label>
-    <p id="import-limit" class="hint">{{ t('imports.limit') }}</p>
-    <div class="fields context-fields">
-      <label
-        >{{ t('imports.profile')
-        }}<select [(ngModel)]="profile" (change)="useProfile()">
-          <option value="">{{ t('imports.choose') }}</option>
-          @for (p of profiles(); track p.name) {
-            <option [value]="p.name">{{ p.name }}</option>
-          }
-        </select></label
-      >
-      <label
-        >{{ t('imports.account')
-        }}<select [(ngModel)]="account" (change)="invalidate()">
-          <option value="">{{ t('imports.choose') }}</option>
-          @for (a of accounts(); track a.id) {
-            <option [value]="a.id">{{ a.name }}</option>
-          }
-        </select></label
-      >
-    </div>
-    <details class="format-settings" [open]="!!file && !profile && !rows().length">
-      <summary>
-        {{ t('imports.formatSettings')
-        }}<span class="hint"
-          >{{ profile || t('imports.manualFormat') }} ·
-          {{ t('imports.windowSummary', { days: window }) }}</span
-        >
-      </summary>
-      <div class="fields mapping-fields">
-        @if (file?.filename?.toLowerCase()?.endsWith('.xlsx')) {
-          <label
-            >{{ t('imports.sheet')
-            }}<select [(ngModel)]="mapping.sheet" (change)="inspect()">
-              <option value="">{{ t('imports.auto') }}</option>
-              @for (s of sheets(); track s) {
-                <option [value]="s">{{ s }}</option>
-              }
-            </select></label
-          >
-        }
-        <label class="compact-field"
-          >{{ t('imports.header')
-          }}<input
-            type="number"
-            min="1"
-            max="100"
-            [(ngModel)]="mapping.header_row"
-            (change)="inspect()"
-        /></label>
-        @if (!file || file.filename.toLowerCase().endsWith('.csv')) {
-          <label
-            >{{ t('imports.encoding')
-            }}<select [(ngModel)]="mapping.encoding" (change)="inspect()">
-              <option value="utf-8-sig">{{ t('imports.utf8') }}</option>
-              <option value="cp1251">{{ t('imports.cp1251') }}</option>
-            </select></label
-          >
-          <label
-            >{{ t('imports.delimiter')
-            }}<select [(ngModel)]="mapping.delimiter" (change)="inspect()">
-              <option value="">{{ t('imports.auto') }}</option>
-              <option value=";">;</option>
-              <option value=",">,</option>
-              <option [value]="'	'">{{ t('imports.tab') }}</option>
-            </select></label
-          >
-        }
-        @for (column of columns; track column) {
-          <label
-            >{{ columnLabel(column)
-            }}<select [(ngModel)]="mapping[column]" (change)="invalidate()">
-              @if (column !== 'amount' && column !== 'description' && column !== 'source_date') {
-                <option [ngValue]="null">{{ t('imports.none') }}</option>
-              }
-              @for (h of headers(); track $index) {
-                <option [ngValue]="$index">{{ $index + 1 }} · {{ h }}</option>
-              }
-            </select></label
-          >
-        }
+@if (prototype) {
+  <app-review-prototype />
+} @else {
+  <section class="imports-page">
+    <header class="page-header">
+      <div class="page-header-copy">
+        <h1>{{ t('imports.title') }}</h1>
+        <p>{{ t('imports.intro') }}</p>
+      </div>
+      <a class="button-link secondary journal-link" routerLink="/operations">{{
+        t('operations.operationJournal')
+      }}</a>
+    </header>
+    @if (error(); as message) {
+      <p role="alert" class="form-error">{{ message }}</p>
+    }
+    @if (notice(); as message) {
+      <p role="status" class="form-success">{{ message }}</p>
+    }
+    <fieldset class="panel import-setup" [disabled]="busy()" [attr.aria-label]="t('imports.file')">
+      <label class="file-field"
+        >{{ t('imports.file') }}
+        <input
+          type="file"
+          accept=".csv,.xlsx"
+          aria-describedby="import-limit"
+          (change)="upload($event)"
+        />
+      </label>
+      <p id="import-limit" class="hint">{{ t('imports.limit') }}</p>
+      <div class="fields context-fields">
         <label
-          >{{ t('imports.sourceDateFormat')
-          }}<select [(ngModel)]="mapping.date_format" (change)="invalidate()">
-            @if (file?.filename?.toLowerCase()?.endsWith('.xlsx')) {
-              <option [ngValue]="null">{{ t('imports.nativeDate') }}</option>
-            } @else {
-              <option [ngValue]="null">{{ t('imports.choose') }}</option>
+          >{{ t('imports.profile')
+          }}<select [(ngModel)]="profile" (change)="useProfile()">
+            <option value="">{{ t('imports.choose') }}</option>
+            @for (p of profiles(); track p.name) {
+              <option [value]="p.name">{{ p.name }}</option>
             }
-            <option value="dmy_dot">{{ t('imports.dateFormatDmyDot') }}</option>
-            <option value="iso">{{ t('imports.dateFormatIso') }}</option>
-            <option value="dmy_slash">{{ t('imports.dateFormatDmySlash') }}</option>
-            <option value="dmy_dot_datetime">{{ t('imports.dateTimeFormatDmyDot') }}</option>
-            <option value="iso_datetime">{{ t('imports.dateTimeFormatIso') }}</option>
-            <option value="dmy_slash_datetime">{{ t('imports.dateTimeFormatDmySlash') }}</option>
           </select></label
         >
-        <label class="compact-field"
-          >{{ t('imports.separator')
-          }}<select [(ngModel)]="mapping.decimal_separator" (change)="invalidate()">
-            <option value=".">.</option>
-            <option value=",">,</option>
-          </select></label
-        >
-        <label class="wide-field"
-          >{{ t('imports.expenseValues')
-          }}<input [(ngModel)]="mapping.expense_values" (change)="invalidate()" /><span
-            class="hint"
-            >{{ t('imports.commaHint') }}</span
-          ></label
-        >
-        <label class="wide-field"
-          >{{ t('imports.incomeValues')
-          }}<input [(ngModel)]="mapping.income_values" (change)="invalidate()" /><span
-            class="hint"
-            >{{ t('imports.commaHint') }}</span
-          ></label
-        >
-      </div>
-      <p class="hint">{{ t('imports.currencyHint') }}</p>
-      <div class="profile-save">
         <label
-          >{{ t('imports.profileName') }}<input [(ngModel)]="profileName" maxlength="120" /></label
-        ><button
-          class="secondary"
-          type="button"
-          (click)="saveProfile()"
-          [disabled]="!profileName.trim()"
-        >
-          {{ t('imports.saveProfile') }}
-        </button>
-      </div>
-      <div class="fields search-fields">
-        <label class="search-window"
-          >{{ t('imports.window')
-          }}<input type="number" min="0" max="3660" [(ngModel)]="window" (change)="invalidate()"
-        /></label>
-      </div>
-    </details>
-    <div class="setup-actions">
-      <button
-        type="button"
-        (click)="preview()"
-        [disabled]="!file || !account || !dateMappingReady()"
-      >
-        {{ t('imports.preview') }}
-      </button>
-    </div>
-  </fieldset>
-  @if (busy()) {
-    <p role="status">{{ t('imports.loading') }}</p>
-  }
-  @if (rows().length) {
-    <section class="panel import-period" aria-labelledby="import-period-title">
-      <h2 id="import-period-title">{{ t('imports.importPeriod') }}</h2>
-      @if (completeImportPeriod(); as completePeriod) {
-        <p class="hint">
-          {{ t('imports.completeSourcePeriod') }}: {{ completePeriod.start | textDate }} —
-          {{ completePeriod.end | textDate }}
-        </p>
-      }
-      <div class="fields period-fields">
-        <label>
-          {{ t('imports.periodStart') }}
-          <input type="date" [(ngModel)]="importPeriodStart" />
-        </label>
-        <label>
-          {{ t('imports.periodEnd') }}
-          <input type="date" [(ngModel)]="importPeriodEnd" />
-        </label>
-        <button type="button" class="secondary" (click)="resetImportPeriod()">
-          {{ t('imports.resetImportPeriod') }}
-        </button>
-      </div>
-      <p class="excluded-count" role="status">
-        {{ t('imports.excludedRows', { count: excludedRowCount() }) }}
-      </p>
-    </section>
-  }
-  @for (row of visibleRows(); track row.row) {
-    <fieldset
-      class="panel row"
-      [class.imported-row]="!!row.imported_id"
-      [disabled]="busy() || !!row.imported_id"
-      [attr.aria-label]="t('imports.rowNumber', { row: row.row })"
-    >
-      <div class="row-heading">
-        <h2>
-          <span class="row-number">{{ t('imports.rowNumber', { row: row.row }) }}</span
-          >{{
-            row.sourceDescription ||
-              (row.error ? t('imports.unrecognized') : t('imports.unnamedRow'))
-          }}
-        </h2>
-        @if (row.amount) {
-          <p>
-            <strong
-              >{{ row.amount | money }} {{ currencySymbol(row.currency || baseCurrency()) }}</strong
-            >
-          </p>
-        }
-      </div>
-      @if (row.imported_deleted) {
-        <p>{{ t('imports.deleted') }}</p>
-      }
-      @if (row.imported_id && !row.imported_deleted) {
-        <p>
-          {{ t('imports.imported') }}
-          <a [routerLink]="'/operations'" [queryParams]="{ focus: row.imported_id }">{{
-            t('imports.open')
-          }}</a>
-        </p>
-      }
-      @if (row.error) {
-        <p role="alert" class="form-error">{{ t('imports.invalidRow') }}</p>
-      }
-      @if (row.date_error) {
-        <p role="alert" class="form-error">{{ t('imports.invalidSourceDate') }}</p>
-      }
-      @if (!row.imported_id) {
-        <label class="row-action"
-          >{{ t('imports.action')
-          }}<select [(ngModel)]="row.action" (change)="changeAction(row)">
-            <option value="skip">{{ t('imports.skip') }}</option>
-            <option value="new" [disabled]="!!row.error">{{ t('imports.new') }}</option>
-            <option value="plan" [disabled]="!!row.error">{{ t('imports.plan') }}</option>
-            <option value="existing" [disabled]="!!row.error">{{ t('imports.existing') }}</option>
+          >{{ t('imports.account')
+          }}<select [(ngModel)]="account" (change)="invalidate()">
+            <option value="">{{ t('imports.choose') }}</option>
+            @for (a of accounts(); track a.id) {
+              <option [value]="a.id">{{ a.name }}</option>
+            }
           </select></label
         >
-      }
-      @if (row.action !== 'skip') {
-        <p class="source-description">
-          <strong>{{ t('imports.sourceDescription') }}:</strong>
-          {{ row.sourceDescription || t('imports.unnamedRow') }}
-        </p>
-        <div class="fields">
-          @if (row.action === 'plan') {
-            <div class="control-label plan-candidate">
-              {{ t('imports.plan') }}
-              <app-entity-combobox
-                [(ngModel)]="row.plan"
-                (ngModelChange)="selectPlan(row)"
-                [accessibleLabel]="t('imports.plan')"
-                [options]="candidateOptions(row, 'plans')"
-                [recentKey]="'import-plans-' + row.row"
-                [placeholder]="t('imports.candidateSearch')"
-                [emptyLabel]="t('imports.noCandidates')"
-                [allowEmpty]="true"
-                [showOptionsWhenEmpty]="true"
-                matchMode="contains"
-              />
-            </div>
+      </div>
+      <details class="format-settings" [open]="!!file && !profile && !rows().length">
+        <summary>
+          {{ t('imports.formatSettings')
+          }}<span class="hint"
+            >{{ profile || t('imports.manualFormat') }} ·
+            {{ t('imports.windowSummary', { days: window }) }}</span
+          >
+        </summary>
+        <div class="fields mapping-fields">
+          @if (file?.filename?.toLowerCase()?.endsWith('.xlsx')) {
+            <label
+              >{{ t('imports.sheet')
+              }}<select [(ngModel)]="mapping.sheet" (change)="inspect()">
+                <option value="">{{ t('imports.auto') }}</option>
+                @for (s of sheets(); track s) {
+                  <option [value]="s">{{ s }}</option>
+                }
+              </select></label
+            >
           }
-          @if (row.action === 'existing' || row.action === 'plan') {
-            <div class="control-label existing-candidate">
-              {{ t('imports.existing') }}
-              <app-entity-combobox
-                [(ngModel)]="row.existing"
-                (ngModelChange)="selectExisting(row)"
-                [accessibleLabel]="t('imports.existing')"
-                [options]="candidateOptions(row, 'facts')"
-                [recentKey]="'import-facts-' + row.row"
-                [placeholder]="t('imports.candidateSearch')"
-                [emptyLabel]="t('imports.noCandidates')"
-                [allowEmpty]="true"
-                [showOptionsWhenEmpty]="true"
-                matchMode="contains"
-              />
-            </div>
-          }
-          <label class="candidate-window"
-            >{{ t('imports.window')
+          <label class="compact-field"
+            >{{ t('imports.header')
             }}<input
               type="number"
-              min="0"
-              max="3660"
-              [(ngModel)]="row.windowDays"
-              (change)="changeCandidateWindow(row)"
+              min="1"
+              max="100"
+              [(ngModel)]="mapping.header_row"
+              (change)="inspect()"
           /></label>
-          <label
-            >{{ t('imports.date')
-            }}<input
-              type="date"
-              [(ngModel)]="row.date"
-              [max]="today"
-              (change)="changeFactDate(row)"
-          /></label>
-          <label
-            >{{ t('imports.type')
-            }}<select [(ngModel)]="row.type">
-              <option value="income">{{ t('imports.income') }}</option>
-              <option value="expense">{{ t('imports.expense') }}</option>
-              <option value="transfer">{{ t('imports.transfer') }}</option>
-            </select></label
-          >
-          <label
-            >{{ t('imports.source')
-            }}<select [(ngModel)]="row.account">
-              <option value="">{{ t('imports.choose') }}</option>
-              @for (a of accounts(); track a.id) {
-                <option [value]="a.id">{{ a.name }}</option>
-              }
-            </select></label
-          >
-          @if (row.type === 'transfer') {
+          @if (!file || file.filename.toLowerCase().endsWith('.csv')) {
             <label
-              >{{ t('imports.destination')
-              }}<select [(ngModel)]="row.destination">
+              >{{ t('imports.encoding')
+              }}<select [(ngModel)]="mapping.encoding" (change)="inspect()">
+                <option value="utf-8-sig">{{ t('imports.utf8') }}</option>
+                <option value="cp1251">{{ t('imports.cp1251') }}</option>
+              </select></label
+            >
+            <label
+              >{{ t('imports.delimiter')
+              }}<select [(ngModel)]="mapping.delimiter" (change)="inspect()">
+                <option value="">{{ t('imports.auto') }}</option>
+                <option value=";">;</option>
+                <option value=",">,</option>
+                <option [value]="'	'">{{ t('imports.tab') }}</option>
+              </select></label
+            >
+          }
+          @for (column of columns; track column) {
+            <label
+              >{{ columnLabel(column)
+              }}<select [(ngModel)]="mapping[column]" (change)="invalidate()">
+                @if (column !== 'amount' && column !== 'description' && column !== 'source_date') {
+                  <option [ngValue]="null">{{ t('imports.none') }}</option>
+                }
+                @for (h of headers(); track $index) {
+                  <option [ngValue]="$index">{{ $index + 1 }} · {{ h }}</option>
+                }
+              </select></label
+            >
+          }
+          <label
+            >{{ t('imports.sourceDateFormat')
+            }}<select [(ngModel)]="mapping.date_format" (change)="invalidate()">
+              @if (file?.filename?.toLowerCase()?.endsWith('.xlsx')) {
+                <option [ngValue]="null">{{ t('imports.nativeDate') }}</option>
+              } @else {
+                <option [ngValue]="null">{{ t('imports.choose') }}</option>
+              }
+              <option value="dmy_dot">{{ t('imports.dateFormatDmyDot') }}</option>
+              <option value="iso">{{ t('imports.dateFormatIso') }}</option>
+              <option value="dmy_slash">{{ t('imports.dateFormatDmySlash') }}</option>
+              <option value="dmy_dot_datetime">{{ t('imports.dateTimeFormatDmyDot') }}</option>
+              <option value="iso_datetime">{{ t('imports.dateTimeFormatIso') }}</option>
+              <option value="dmy_slash_datetime">{{ t('imports.dateTimeFormatDmySlash') }}</option>
+            </select></label
+          >
+          <label class="compact-field"
+            >{{ t('imports.separator')
+            }}<select [(ngModel)]="mapping.decimal_separator" (change)="invalidate()">
+              <option value=".">.</option>
+              <option value=",">,</option>
+            </select></label
+          >
+          <label class="wide-field"
+            >{{ t('imports.expenseValues')
+            }}<input [(ngModel)]="mapping.expense_values" (change)="invalidate()" /><span
+              class="hint"
+              >{{ t('imports.commaHint') }}</span
+            ></label
+          >
+          <label class="wide-field"
+            >{{ t('imports.incomeValues')
+            }}<input [(ngModel)]="mapping.income_values" (change)="invalidate()" /><span
+              class="hint"
+              >{{ t('imports.commaHint') }}</span
+            ></label
+          >
+        </div>
+        <p class="hint">{{ t('imports.currencyHint') }}</p>
+        <div class="profile-save">
+          <label
+            >{{ t('imports.profileName')
+            }}<input [(ngModel)]="profileName" maxlength="120" /></label
+          ><button
+            class="secondary"
+            type="button"
+            (click)="saveProfile()"
+            [disabled]="!profileName.trim()"
+          >
+            {{ t('imports.saveProfile') }}
+          </button>
+        </div>
+        <div class="fields search-fields">
+          <label class="search-window"
+            >{{ t('imports.window')
+            }}<input type="number" min="0" max="3660" [(ngModel)]="window" (change)="invalidate()"
+          /></label>
+        </div>
+      </details>
+      <div class="setup-actions">
+        <button
+          type="button"
+          (click)="preview()"
+          [disabled]="!file || !account || !dateMappingReady()"
+        >
+          {{ t('imports.preview') }}
+        </button>
+      </div>
+    </fieldset>
+    @if (busy()) {
+      <p role="status">{{ t('imports.loading') }}</p>
+    }
+    @if (rows().length) {
+      <section class="panel import-period" aria-labelledby="import-period-title">
+        <h2 id="import-period-title">{{ t('imports.importPeriod') }}</h2>
+        @if (completeImportPeriod(); as completePeriod) {
+          <p class="hint">
+            {{ t('imports.completeSourcePeriod') }}: {{ completePeriod.start | textDate }} —
+            {{ completePeriod.end | textDate }}
+          </p>
+        }
+        <div class="fields period-fields">
+          <label>
+            {{ t('imports.periodStart') }}
+            <input type="date" [(ngModel)]="importPeriodStart" />
+          </label>
+          <label>
+            {{ t('imports.periodEnd') }}
+            <input type="date" [(ngModel)]="importPeriodEnd" />
+          </label>
+          <button type="button" class="secondary" (click)="resetImportPeriod()">
+            {{ t('imports.resetImportPeriod') }}
+          </button>
+        </div>
+        <p class="excluded-count" role="status">
+          {{ t('imports.excludedRows', { count: excludedRowCount() }) }}
+        </p>
+      </section>
+    }
+    @for (row of visibleRows(); track row.row) {
+      <fieldset
+        class="panel row"
+        [class.imported-row]="!!row.imported_id"
+        [disabled]="busy() || !!row.imported_id"
+        [attr.aria-label]="t('imports.rowNumber', { row: row.row })"
+      >
+        <div class="row-heading">
+          <h2>
+            <span class="row-number">{{ t('imports.rowNumber', { row: row.row }) }}</span
+            >{{
+              row.sourceDescription ||
+                (row.error ? t('imports.unrecognized') : t('imports.unnamedRow'))
+            }}
+          </h2>
+          @if (row.amount) {
+            <p>
+              <strong
+                >{{ row.amount | money }}
+                {{ currencySymbol(row.currency || baseCurrency()) }}</strong
+              >
+            </p>
+          }
+        </div>
+        @if (row.imported_deleted) {
+          <p>{{ t('imports.deleted') }}</p>
+        }
+        @if (row.imported_id && !row.imported_deleted) {
+          <p>
+            {{ t('imports.imported') }}
+            <a [routerLink]="'/operations'" [queryParams]="{ focus: row.imported_id }">{{
+              t('imports.open')
+            }}</a>
+          </p>
+        }
+        @if (row.error) {
+          <p role="alert" class="form-error">{{ t('imports.invalidRow') }}</p>
+        }
+        @if (row.date_error) {
+          <p role="alert" class="form-error">{{ t('imports.invalidSourceDate') }}</p>
+        }
+        @if (!row.imported_id) {
+          <label class="row-action"
+            >{{ t('imports.action')
+            }}<select [(ngModel)]="row.action" (change)="changeAction(row)">
+              <option value="skip">{{ t('imports.skip') }}</option>
+              <option value="new" [disabled]="!!row.error">{{ t('imports.new') }}</option>
+              <option value="plan" [disabled]="!!row.error">{{ t('imports.plan') }}</option>
+              <option value="existing" [disabled]="!!row.error">{{ t('imports.existing') }}</option>
+            </select></label
+          >
+        }
+        @if (row.action !== 'skip') {
+          <p class="source-description">
+            <strong>{{ t('imports.sourceDescription') }}:</strong>
+            {{ row.sourceDescription || t('imports.unnamedRow') }}
+          </p>
+          <div class="fields">
+            @if (row.action === 'plan') {
+              <div class="control-label plan-candidate">
+                {{ t('imports.plan') }}
+                <app-entity-combobox
+                  [(ngModel)]="row.plan"
+                  (ngModelChange)="selectPlan(row)"
+                  [accessibleLabel]="t('imports.plan')"
+                  [options]="candidateOptions(row, 'plans')"
+                  [recentKey]="'import-plans-' + row.row"
+                  [placeholder]="t('imports.candidateSearch')"
+                  [emptyLabel]="t('imports.noCandidates')"
+                  [allowEmpty]="true"
+                  [showOptionsWhenEmpty]="true"
+                  matchMode="contains"
+                />
+              </div>
+            }
+            @if (row.action === 'existing' || row.action === 'plan') {
+              <div class="control-label existing-candidate">
+                {{ t('imports.existing') }}
+                <app-entity-combobox
+                  [(ngModel)]="row.existing"
+                  (ngModelChange)="selectExisting(row)"
+                  [accessibleLabel]="t('imports.existing')"
+                  [options]="candidateOptions(row, 'facts')"
+                  [recentKey]="'import-facts-' + row.row"
+                  [placeholder]="t('imports.candidateSearch')"
+                  [emptyLabel]="t('imports.noCandidates')"
+                  [allowEmpty]="true"
+                  [showOptionsWhenEmpty]="true"
+                  matchMode="contains"
+                />
+              </div>
+            }
+            <label class="candidate-window"
+              >{{ t('imports.window')
+              }}<input
+                type="number"
+                min="0"
+                max="3660"
+                [(ngModel)]="row.windowDays"
+                (change)="changeCandidateWindow(row)"
+            /></label>
+            <label
+              >{{ t('imports.date')
+              }}<input
+                type="date"
+                [(ngModel)]="row.date"
+                [max]="today"
+                (change)="changeFactDate(row)"
+            /></label>
+            <label
+              >{{ t('imports.type')
+              }}<select [(ngModel)]="row.type">
+                <option value="income">{{ t('imports.income') }}</option>
+                <option value="expense">{{ t('imports.expense') }}</option>
+                <option value="transfer">{{ t('imports.transfer') }}</option>
+              </select></label
+            >
+            <label
+              >{{ t('imports.source')
+              }}<select [(ngModel)]="row.account">
                 <option value="">{{ t('imports.choose') }}</option>
                 @for (a of accounts(); track a.id) {
                   <option [value]="a.id">{{ a.name }}</option>
                 }
               </select></label
-            ><label
-              ><input type="checkbox" [(ngModel)]="row.allocate" [disabled]="!!row.existing" />{{
-                t('imports.allocation')
-              }}</label
             >
-          } @else {
-            <div class="control-label">
-              {{ t('imports.category') }}
-              <app-entity-combobox
-                [(ngModel)]="row.category"
-                [accessibleLabel]="t('imports.category')"
-                [options]="categoryOptions(row.type)"
-                [recentKey]="'categories-' + row.type"
-                [placeholder]="t('operations.typeACategoryName')"
-                matchMode="contains"
-              />
-            </div>
-          }
-          @if (row.type !== 'income' && !row.existing && !row.allocate) {
-            <label
-              >{{ t('imports.fund')
-              }}<select [(ngModel)]="row.fund">
-                <option value="">{{ t('imports.none') }}</option>
-                @for (f of funds(); track f.id) {
-                  <option [value]="f.id">{{ f.name }}</option>
-                }
-              </select></label
-            >
-            @if (row.type === 'transfer' && row.fund) {
+            @if (row.type === 'transfer') {
               <label
-                >{{ t('imports.fundAmount') }}<input appDecimalInput [(ngModel)]="row.fundAmount"
-              /></label>
+                >{{ t('imports.destination')
+                }}<select [(ngModel)]="row.destination">
+                  <option value="">{{ t('imports.choose') }}</option>
+                  @for (a of accounts(); track a.id) {
+                    <option [value]="a.id">{{ a.name }}</option>
+                  }
+                </select></label
+              ><label
+                ><input type="checkbox" [(ngModel)]="row.allocate" [disabled]="!!row.existing" />{{
+                  t('imports.allocation')
+                }}</label
+              >
+            } @else {
+              <div class="control-label">
+                {{ t('imports.category') }}
+                <app-entity-combobox
+                  [(ngModel)]="row.category"
+                  [accessibleLabel]="t('imports.category')"
+                  [options]="categoryOptions(row.type)"
+                  [recentKey]="'categories-' + row.type"
+                  [placeholder]="t('operations.typeACategoryName')"
+                  matchMode="contains"
+                />
+              </div>
             }
-          }
-          <label
-            >{{ t('imports.operationDescription')
-            }}<input [(ngModel)]="row.description" maxlength="2000"
-          /></label>
-          <button type="button" class="copy-description" (click)="copySourceDescription(row)">
-            {{ t('imports.copySourceDescription') }}
-          </button>
-        </div>
-      }
-      <details class="source-details">
-        <summary>{{ t('imports.raw') }}</summary>
-        <dl>
-          <dt>{{ t('imports.sourceDate') }}</dt>
-          <dd>{{ row.source_date ? (row.source_date | textDate) : '—' }}</dd>
-          @for (value of row.raw; track $index) {
-            <dt>{{ headers()[$index] || $index + 1 }}</dt>
-            <dd>{{ value }}</dd>
-          }
+            @if (row.type !== 'income' && !row.existing && !row.allocate) {
+              <label
+                >{{ t('imports.fund')
+                }}<select [(ngModel)]="row.fund">
+                  <option value="">{{ t('imports.none') }}</option>
+                  @for (f of funds(); track f.id) {
+                    <option [value]="f.id">{{ f.name }}</option>
+                  }
+                </select></label
+              >
+              @if (row.type === 'transfer' && row.fund) {
+                <label
+                  >{{ t('imports.fundAmount') }}<input appDecimalInput [(ngModel)]="row.fundAmount"
+                /></label>
+              }
+            }
+            <label
+              >{{ t('imports.operationDescription')
+              }}<input [(ngModel)]="row.description" maxlength="2000"
+            /></label>
+            <button type="button" class="copy-description" (click)="copySourceDescription(row)">
+              {{ t('imports.copySourceDescription') }}
+            </button>
+          </div>
+        }
+        <details class="source-details">
+          <summary>{{ t('imports.raw') }}</summary>
+          <dl>
+            <dt>{{ t('imports.sourceDate') }}</dt>
+            <dd>{{ row.source_date ? (row.source_date | textDate) : '—' }}</dd>
+            @for (value of row.raw; track $index) {
+              <dt>{{ headers()[$index] || $index + 1 }}</dt>
+              <dd>{{ value }}</dd>
+            }
+          </dl>
+        </details>
+      </fieldset>
+    }
+    @if (rows().length) {
+      <section class="panel review-summary">
+        <h2>{{ t('imports.selected', { count: selected().length }) }}</h2>
+        <p class="hint">{{ t('imports.review') }}</p>
+        <dl class="period-summary">
+          <dt>{{ t('imports.importPeriod') }}</dt>
+          <dd>
+            @if (importPeriodStart && importPeriodEnd) {
+              {{ importPeriodStart | textDate }} — {{ importPeriodEnd | textDate }}
+            } @else {
+              —
+            }
+          </dd>
+          <dt>{{ t('imports.postingPeriod') }}</dt>
+          <dd>
+            @if (postingPeriod(); as posting) {
+              {{ posting.start | textDate }} — {{ posting.end | textDate }}
+            } @else {
+              —
+            }
+          </dd>
         </dl>
-      </details>
-    </fieldset>
-  }
-  @if (rows().length) {
-    <section class="panel review-summary">
-      <h2>{{ t('imports.selected', { count: selected().length }) }}</h2>
-      <p class="hint">{{ t('imports.review') }}</p>
-      <dl class="period-summary">
-        <dt>{{ t('imports.importPeriod') }}</dt>
-        <dd>
-          @if (importPeriodStart && importPeriodEnd) {
-            {{ importPeriodStart | textDate }} — {{ importPeriodEnd | textDate }}
-          } @else {
-            —
-          }
-        </dd>
-        <dt>{{ t('imports.postingPeriod') }}</dt>
-        <dd>
-          @if (postingPeriod(); as posting) {
-            {{ posting.start | textDate }} — {{ posting.end | textDate }}
-          } @else {
-            —
-          }
-        </dd>
-      </dl>
-      @if (hasPostingOutsideImportPeriod()) {
-        <p class="period-warning" role="alert">{{ t('imports.postingOutsideImportPeriod') }}</p>
-      }
-      @for (group of planGroups(); track group.id) {
-        <div class="merge-plan-group">
-          <label>
-            <input
-              type="checkbox"
-              [(ngModel)]="mergePlans[group.id]"
-              [disabled]="busy() || !group.compatible"
-            />
-            {{ t('imports.mergePlanRows', { rows: groupRowNumbers(group.rows) }) }}
-          </label>
+        @if (hasPostingOutsideImportPeriod()) {
+          <p class="period-warning" role="alert">{{ t('imports.postingOutsideImportPeriod') }}</p>
+        }
+        @for (group of planGroups(); track group.id) {
+          <div class="merge-plan-group">
+            <label>
+              <input
+                type="checkbox"
+                [(ngModel)]="mergePlans[group.id]"
+                [disabled]="busy() || !group.compatible"
+              />
+              {{ t('imports.mergePlanRows', { rows: groupRowNumbers(group.rows) }) }}
+            </label>
+            <p>
+              {{ group.total | money }} {{ currencySymbol(baseCurrency()) }} ·
+              {{ group.rows[0].date | textDate }}
+            </p>
+            <p class="hint">
+              {{
+                t('imports.mergedDescription', {
+                  description: planDescription(group.id) || '—',
+                })
+              }}
+            </p>
+            @if (!group.compatible) {
+              <p class="field-error">{{ t('imports.groupError') }}</p>
+            }
+          </div>
+        }
+        @if (selected().length) {
+          <h3>{{ t('imports.postingOrder') }}</h3>
+          <ol class="posting-order">
+            @for (row of postingOrder(); track row.row) {
+              <li>{{ row.row }} · {{ row.date | textDate }}</li>
+            }
+          </ol>
+          <h3>{{ t('imports.effect') }}</h3>
+        } @else {
+          <p class="empty-selection">{{ t('imports.noSelection') }}</p>
+        }
+        @for (effect of effects(); track effect.name) {
+          <p>{{ effect.name }}: {{ effect.amount | money }} {{ currencySymbol(baseCurrency()) }}</p>
+        }
+        <button type="button" (click)="submit()" [disabled]="busy() || !selected().length">
+          {{ t('imports.confirm') }}
+        </button>
+      </section>
+    }
+    @if (results().length) {
+      <section role="status">
+        <h2>{{ t('imports.done') }}</h2>
+        @for (result of results(); track result.row) {
           <p>
-            {{ group.total | money }} {{ currencySymbol(baseCurrency()) }} ·
-            {{ group.rows[0].date | textDate }}
+            {{ result.row }} ·
+            <a routerLink="/operations" [queryParams]="{ focus: result.operation_id }">{{
+              t('imports.open')
+            }}</a>
           </p>
-          <p class="hint">
-            {{
-              t('imports.mergedDescription', {
-                description: planDescription(group.id) || '—',
-              })
-            }}
-          </p>
-          @if (!group.compatible) {
-            <p class="field-error">{{ t('imports.groupError') }}</p>
-          }
-        </div>
-      }
-      @if (selected().length) {
-        <h3>{{ t('imports.postingOrder') }}</h3>
-        <ol class="posting-order">
-          @for (row of postingOrder(); track row.row) {
-            <li>{{ row.row }} · {{ row.date | textDate }}</li>
-          }
-        </ol>
-        <h3>{{ t('imports.effect') }}</h3>
-      } @else {
-        <p class="empty-selection">{{ t('imports.noSelection') }}</p>
-      }
-      @for (effect of effects(); track effect.name) {
-        <p>{{ effect.name }}: {{ effect.amount | money }} {{ currencySymbol(baseCurrency()) }}</p>
-      }
-      <button type="button" (click)="submit()" [disabled]="busy() || !selected().length">
-        {{ t('imports.confirm') }}
-      </button>
-    </section>
-  }
-  @if (results().length) {
-    <section role="status">
-      <h2>{{ t('imports.done') }}</h2>
-      @for (result of results(); track result.row) {
-        <p>
-          {{ result.row }} ·
-          <a routerLink="/operations" [queryParams]="{ focus: result.operation_id }">{{
-            t('imports.open')
-          }}</a>
-        </p>
-      }
-    </section>
-  }
-</section>
+        }
+      </section>
+    }
+  </section>
+}
