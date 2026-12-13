@@ -9,7 +9,9 @@ Use the floating switcher or the left and right arrow keys outside form fields.
 The development variants share one in-memory draft.
 
 - `?variant=A` shows a full week with collapsible day groups.
-- `?variant=B` shows one day with an outstanding count for each day.
+- `?variant=B` shows one day with an outstanding count for each day. The
+  row and pencil open a separate dialog. Apply updates the in-memory draft.
+  Cancel or Escape discards the dialog changes. Quick actions stay on the row.
 - `?variant=C` keeps a separate editor beside the list, moving editing into
   the selected row on narrow screens.
 

@@ -157,19 +157,28 @@
 
 <ng-template #editorForm let-r>
   <div class="editor" [id]="'editor-' + r.id" tabindex="-1">
-    <div class="editorTitle">
-      <strong
-        >{{ l('row') }} {{ r.id }} · {{ r.day ? date(r.day) : l('noDate') }} · {{ r.time }}</strong
-      >
-      <button class="link dismiss" (click)="close(r)">{{ l('close') }} ×</button>
-    </div>
+    @if (variant !== 'B') {
+      <div class="editorTitle">
+        <strong
+          >{{ l('row') }} {{ r.id }} · {{ r.day ? date(r.day) : l('noDate') }} ·
+          {{ r.time }}</strong
+        >
+        <button class="link dismiss" (click)="close(r)">{{ l('close') }} ×</button>
+      </div>
+    }
     @if (variant === 'C') {
       <strong class="big">{{ money(r.cents) }}</strong>
       <strong class="bankname">{{ r.bank }}</strong>
       <span [class.warning]="invalid(r)">{{ reason(r) }}</span>
     }
     @if (r.action !== 'history') {
-      @if (!r.day) {
+      @if (variant === 'B') {
+        <div class="decisions">
+          <strong>{{ t('imports.action') }}</strong>
+          <ng-container *ngTemplateOutlet="actions; context: { $implicit: r, full: true }" />
+        </div>
+      }
+      @if (!r.day && !r.date) {
         <span class="warning">{{ l('unknown') }}</span>
       }
       <div class="fields">
@@ -177,7 +186,9 @@
           >{{ l('posted') }}
           <input
             type="date"
-            (focus)="editor = r.id"
+            (focus)="variant !== 'B' && (editor = r.id)"
+            [attr.data-modal-initial-focus]="variant === 'B' && !r.date ? '' : null"
+            [attr.aria-invalid]="invalid(r) && attempted"
             [id]="'date-' + r.id"
             max="2026-12-13"
             name="fact"
@@ -201,8 +212,8 @@
           </label>
         }
       </div>
-      @if (invalid(r)) {
-        <span class="warning">{{ l('bad') }}</span>
+      @if (invalid(r) && (r.date || attempted)) {
+        <span role="alert" class="warning">{{ l('bad') }}</span>
       }
       @if (partners(r).length > 1) {
         <div class="note">
@@ -223,15 +234,19 @@
           {{ money(r.cents) }}</small
         >
       }
-      <ng-container *ngTemplateOutlet="actions; context: { $implicit: r, full: true }" />
+      @if (variant !== 'B') {
+        <ng-container *ngTemplateOutlet="actions; context: { $implicit: r, full: true }" />
+      }
     }
-    <details>
-      <summary>{{ l('raw') }}</summary>
-      <p>
-        {{ r.day ? textDate(iso(r.day)) : '31.11.2026' }} · {{ r.time }} · {{ money(r.cents)
-        }}<br />{{ r.bank }}
-      </p>
-    </details>
+    @if (variant !== 'B') {
+      <details>
+        <summary>{{ l('raw') }}</summary>
+        <p>
+          {{ r.day ? textDate(iso(r.day)) : '31.11.2026' }} · {{ r.time }} · {{ money(r.cents)
+          }}<br />{{ r.bank }}
+        </p>
+      </details>
+    }
   </div>
 </ng-template>
 
@@ -246,7 +261,8 @@
       class="purchase"
       [id]="'row-' + r.id"
       (click)="open(r)"
-      [attr.aria-expanded]="editor === r.id"
+      [attr.aria-expanded]="variant === 'B' ? null : editor === r.id"
+      [attr.aria-haspopup]="variant === 'B' ? 'dialog' : null"
     >
       <span class="time">{{ r.time }}</span>
       <ng-container *ngTemplateOutlet="source; context: { $implicit: r }" />
@@ -256,13 +272,20 @@
     <button
       class="chevron"
       [attr.aria-label]="l('details') + ' ' + r.id"
-      [attr.aria-expanded]="editor === r.id"
+      [attr.aria-expanded]="variant === 'B' ? null : editor === r.id"
+      [attr.aria-haspopup]="variant === 'B' ? 'dialog' : null"
       (click)="open(r)"
     >
-      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6" /></svg>
+      @if (variant === 'B') {
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M14 5 19 10 9 20 4 21 5 16ZM14 5l2-2a2 2 0 0 1 3 0l2 2a2 2 0 0 1 0 3l-2 2" />
+        </svg>
+      } @else {
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6" /></svg>
+      }
     </button>
   </div>
-  @if (editor === r.id) {
+  @if (variant !== 'B' && editor === r.id) {
     <ng-container *ngTemplateOutlet="editorForm; context: { $implicit: r }" />
   }
 </ng-template>
@@ -387,3 +410,51 @@
 }
 <p class="sample">{{ l('demoInfo') }}</p>
 <app-prototype-switcher [label]="variant + ' · ' + l(variant)" (step)="switchLayout($event)" />
+
+@if (draft; as row) {
+  <div
+    class="modal-backdrop"
+    role="presentation"
+    (animate.enter)="motion.enter($event, 'modal')"
+    (animate.leave)="motion.leave($event, 'modal')"
+  >
+    <section
+      class="modal-card"
+      appModalFocus
+      (modalEscape)="draft = null"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="sample-description"
+      tabindex="-1"
+    >
+      <header class="modal-header">
+        <div>
+          <small
+            >{{ l('row') }} {{ row.id }} · {{ row.day ? textDate(iso(row.day)) : '31.11.2026' }} ·
+            {{ row.time }}</small
+          >
+          <h2 id="sample-description">{{ row.bank }}</h2>
+          <strong class="big">{{ money(row.cents) }}</strong>
+          @if (row.action === 'history') {
+            <p>{{ l('history') }}</p>
+          }
+        </div>
+        <button
+          type="button"
+          class="modal-close"
+          [attr.aria-label]="l('close')"
+          (click)="draft = null"
+        >
+          ×
+        </button>
+      </header>
+      @if (row.action !== 'history') {
+        <ng-container *ngTemplateOutlet="editorForm; context: { $implicit: row }" />
+        <div class="buttons">
+          <button class="secondary" (click)="draft = null">{{ t('scheduling.cancel') }}</button>
+          <button (click)="saveDraft(row)">{{ t('operations.apply') }}</button>
+        </div>
+      }
+    </section>
+  </div>
+}

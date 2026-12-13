@@ -1,0 +1,55 @@
+.modal-backdrop {
+  overscroll-behavior: contain;
+}
+.modal-card {
+  max-width: 34rem;
+  overflow-wrap: anywhere;
+}
+.modal-header h2 {
+  font-size: 18px;
+  margin-block: 6px 1px;
+}
+.modal-card .editor {
+  background: white;
+  border: 0;
+  padding: 16px 0;
+}
+.modal-card .fields {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.modal-card .wide {
+  grid-column: 1/-1;
+}
+.decisions {
+  display: grid;
+  gap: 6px;
+}
+.decisions .full {
+  gap: 7px;
+}
+.buttons {
+  display: flex;
+  justify-content: flex-end;
+  gap: 10px;
+  padding-top: 16px;
+  border-top: 1px solid var(--line);
+}
+.buttons button {
+  min-height: 40px;
+  padding-inline: 18px;
+}
+.modal-card .modal-close {
+  font-size: 20px;
+  min-height: 38px;
+}
+@media (max-width: 480px) {
+  .modal-card .fields {
+    grid-template-columns: 1fr;
+  }
+  .modal-card .buttons button {
+    flex: 1;
+  }
+  .modal-backdrop {
+    padding: 10px;
+  }
+}

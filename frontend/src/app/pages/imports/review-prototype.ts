@@ -6,6 +6,8 @@ import { Router } from '@angular/router';
 import { t, TranslationKey } from '../../i18n/i18n';
 import { formatMoney } from '../../shared/money.pipe';
 import { formatTextDate } from '../../shared/date-text.pipe';
+import { ModalFocus } from '../../shared/modal-focus';
+import { UiMotion } from '../../shared/ui-motion';
 import { PrototypeSwitcher } from '../../shared/prototype-switcher';
 
 type Key = Extract<TranslationKey, `demo.${string}`> extends `demo.${infer K}` ? K : never;
@@ -97,13 +99,32 @@ function sampleWeek() {
 @Component({
   selector: 'app-review-prototype',
   host: { '(window:resize)': 'compact.set(isCompact())' },
-  imports: [FormsModule, NgTemplateOutlet, PrototypeSwitcher],
+  imports: [FormsModule, NgTemplateOutlet, PrototypeSwitcher, ModalFocus],
   templateUrl: './review-prototype.html',
-  styleUrl: './review-prototype.css',
+  styleUrls: ['./review-prototype.css', './review-prototype-dialog.css'],
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class ReviewPrototype {
   private router = inject(Router);
+  readonly motion = inject(UiMotion);
+  readonly t = t;
+  draft: Row | null = null;
+  attempted = false;
+  edit(r: Row) {
+    this.draft = { ...r };
+    this.attempted = false;
+  }
+  saveDraft(r: Row) {
+    if (this.invalid(r)) {
+      this.attempted = true;
+      this.focus('date-' + r.id);
+      return;
+    }
+    const original = this.rows.find((row) => row.id === r.id)!;
+    Object.assign(original, r);
+    this.draft = null;
+    this.decide(original, r.action);
+  }
   isCompact = () => window.innerWidth < 1040;
   compact = signal(this.isCompact());
   variant = new URLSearchParams(location.search).get('variant') as 'A' | 'B' | 'C';
@@ -232,6 +253,7 @@ export class ReviewPrototype {
   open(r: Row) {
     this.active = this.cursor = r.id;
     this.currentDay = r.day;
+    if (this.variant === 'B') return this.edit(r);
     if (this.variant === 'C' && !this.compact()) {
       this.editor = r.id;
       this.focus('editor-' + r.id);
@@ -245,6 +267,10 @@ export class ReviewPrototype {
     this.focus('row-' + r.id);
   }
   decide(r: Row, action: Choice) {
+    if (this.draft === r) {
+      r.action = action;
+      return;
+    }
     this.cursor = r.id;
     this.active = r.id;
     this.currentDay = r.day;
@@ -268,6 +294,10 @@ export class ReviewPrototype {
     this.active = this.cursor = r.id;
     this.currentDay = r.day;
     this.collapsed.delete(r.day);
+    if (this.variant === 'B' && this.invalid(r)) {
+      this.edit(r);
+      return;
+    }
     this.editor = this.invalid(r) ? r.id : 0;
     this.focus((this.invalid(r) ? 'date-' : 'row-') + r.id);
   }

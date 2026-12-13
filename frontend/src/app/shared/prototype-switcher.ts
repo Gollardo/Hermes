@@ -76,7 +76,9 @@ export class PrototypeSwitcher {
       e.ctrlKey ||
       e.altKey ||
       e.shiftKey ||
-      (e.target as HTMLElement)?.closest('input, textarea, select, [contenteditable]')
+      (e.target as HTMLElement)?.closest(
+        'input, textarea, select, [contenteditable], [role="dialog"]',
+      )
     )
       return;
     if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') {

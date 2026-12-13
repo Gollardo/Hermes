@@ -57,6 +57,6 @@ createServer((req, res) => {
       return res.end();
     }
   }
-  res.writeHead(302, { Location: '/imports?variant=A' });
+  res.writeHead(302, { Location: '/imports?variant=B' });
   res.end();
-}).listen(port, '127.0.0.1', () => console.log('http://127.0.0.1:' + port + '/imports?variant=A'));
+}).listen(port, '127.0.0.1', () => console.log('http://127.0.0.1:' + port + '/imports?variant=B'));
