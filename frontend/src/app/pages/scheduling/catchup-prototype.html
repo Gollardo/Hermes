@@ -2,36 +2,71 @@
   <section class="panel today">
     <div class="heading">
       <h2>{{ t('demo.today') }}</h2>
-      <span class="date">{{ date(today()[0].due_on) }}</span>
+      <span class="date">{{ date(todayIso()) }}</span>
     </div>
     <div class="today-list">
       @for (item of today(); track item.id) {
         <button
           type="button"
           class="due"
-          (click)="showToday.emit()"
-          [attr.aria-label]="t('demo.viewToday', { name: item.description })"
+          (click)="variant() === 'B' ? edit(item) : showToday.emit()"
+          [attr.aria-label]="
+            t(variant() === 'B' ? 'demo.edit' : 'demo.viewToday', { name: item.description })
+          "
         >
           <span class="icon">
             <svg viewBox="0 0 24 24" aria-hidden="true">
-              @if ($first) {
+              @if (item.rule_id === 'rule-0') {
                 <path d="M4 3v5q0 3 3 3t3-3V3M7 3v18M19 21V3c-3 1-5 5-5 10h5" />
-              } @else {
+              } @else if (item.rule_id === 'rule-5') {
                 <rect x="6" y="2" width="12" height="20" rx="3" />
                 <path d="M11 18h2" />
+              } @else {
+                <rect x="3" y="5" width="18" height="16" rx="3" />
+                <path d="M7 3v4m10-4v4M3 10h18" />
               }
             </svg>
           </span>
           <span class="copy"
             ><strong>{{ item.description }}</strong
-            ><small>{{ item.account_name }}</small></span
+            ><small
+              >{{ item.account_name }}
+              @if (item.status === 'postponed') {
+                · {{ t('demo.moved', { date: date(item.scheduled_on) }) }}
+              }
+            </small></span
           >
-          <strong class="money">−{{ item.amount | money }} ₽</strong>
-          <span class="chev" aria-hidden="true">›</span>
+          <strong class="money"
+            >{{ item.type === 'expense' ? '−' : '+' }}{{ item.amount | money }} ₽</strong
+          >
+          @if (variant() === 'B') {
+            <span class="edit-note">{{ t('accounts.edit') }}</span>
+          } @else {
+            <span class="chev" aria-hidden="true">›</span>
+          }
         </button>
+      } @empty {
+        <p class="meta">{{ t('demo.noToday') }}</p>
       }
     </div>
   </section>
+  @if (result(); as saved) {
+    <div role="status" class="result">
+      <span
+        >{{ t(saved.item.status === 'confirmed' ? 'demo.recorded' : 'demo.saved') }} ·
+        <strong>{{ saved.item.description }}</strong> · {{ saved.date | textDate }} ·
+        {{ saved.item.amount | money }} ₽</span
+      >
+      <button
+        type="button"
+        class="quiet"
+        (click)="result.set(null)"
+        [attr.aria-label]="t('accounts.close')"
+      >
+        ×
+      </button>
+    </div>
+  }
   <section class="panel backlog" [class.short]="variant() === 'C' || collapsed() || !past().length">
     <div class="heading" id="catchup-result" tabindex="-1">
       <div>
@@ -149,27 +184,73 @@
   </div>
 </ng-template>
 <ng-template #row let-item>
-  <div class="entry" [class.chosen]="selected().includes(item.id)">
-    <label>
-      <input type="checkbox" [checked]="selected().includes(item.id)" (change)="toggle([item])" />
-      @if (variant() === 'A') {
-        <time [attr.datetime]="item.due_on">{{ date(item.due_on, 'short') }}</time>
-      }
-      <span class="copy">
-        <strong>{{ item.description }}</strong>
-        <small
-          >{{ item.account_name
-          }}{{
-            item.status === 'postponed'
-              ? ' · ' + t('demo.moved')
-              : item.source_kind === 'one_off'
-                ? ' · ' + t('scheduling.oneOff')
-                : ''
-          }}</small
+  <div
+    class="entry"
+    [class.chosen]="selected().includes(item.id)"
+    [class.editable]="variant() === 'B'"
+  >
+    @if (variant() === 'B') {
+      <label class="choose">
+        <input
+          type="checkbox"
+          [attr.aria-label]="t('demo.select', { name: item.description, date: date(item.due_on) })"
+          [checked]="selected().includes(item.id)"
+          (change)="toggle([item])"
+        />
+      </label>
+      <button
+        class="edit-row"
+        type="button"
+        (click)="edit(item)"
+        [attr.aria-label]="t('demo.edit', { name: item.description })"
+      >
+        <span class="copy">
+          <strong>{{ item.description }}</strong>
+          <small
+            >{{ item.account_name
+            }}{{
+              item.status === 'postponed'
+                ? ' · ' + t('demo.moved', { date: date(item.scheduled_on) })
+                : item.source_kind === 'one_off'
+                  ? ' · ' + t('scheduling.oneOff')
+                  : ''
+            }}</small
+          >
+        </span>
+        <span class="edit-amount">
+          <strong class="money"
+            >{{ item.type === 'expense' ? '−' : '+' }}{{ item.amount | money }} ₽</strong
+          >
+          <span class="edit-note">{{ t('demo.editHint') }}</span>
+        </span>
+      </button>
+      <button type="button" class="secondary move" (click)="edit(item, true)">
+        {{ t('scheduling.postpone') }}
+      </button>
+    } @else {
+      <label>
+        <input type="checkbox" [checked]="selected().includes(item.id)" (change)="toggle([item])" />
+        @if (variant() === 'A') {
+          <time [attr.datetime]="item.due_on">{{ date(item.due_on, 'short') }}</time>
+        }
+        <span class="copy">
+          <strong>{{ item.description }}</strong>
+          <small
+            >{{ item.account_name
+            }}{{
+              item.status === 'postponed'
+                ? ' · ' + t('demo.moved', { date: date(item.scheduled_on) })
+                : item.source_kind === 'one_off'
+                  ? ' · ' + t('scheduling.oneOff')
+                  : ''
+            }}</small
+          >
+        </span>
+        <strong class="money"
+          >{{ item.type === 'expense' ? '−' : '+' }}{{ item.amount | money }} ₽</strong
         >
-      </span>
-      <strong class="money">−{{ item.amount | money }} ₽</strong>
-    </label>
+      </label>
+    }
     <button
       class="quick"
       type="button"
@@ -253,7 +334,7 @@
                       >{{ first.account_name }} ·
                       {{
                         first.status === 'postponed'
-                          ? t('demo.moved')
+                          ? t('demo.moved', { date: date(first.scheduled_on) })
                           : first.source_kind === 'one_off'
                             ? t('scheduling.oneOff')
                             : t('scheduling.recurring')
@@ -296,7 +377,9 @@
                 ><strong>{{ item.description }}</strong
                 ><small>{{ item.account_name }}</small></span
               >
-              <strong class="money">−{{ item.amount | money }} ₽</strong>
+              <strong class="money"
+                >{{ item.type === 'expense' ? '−' : '+' }}{{ item.amount | money }} ₽</strong
+              >
             </div>
           }
         </div>
@@ -307,6 +390,135 @@
           </button>
         </div>
       }
+    </section>
+  </div>
+}
+@if (editor(); as item) {
+  <div class="modal-backdrop">
+    <section
+      class="modal-card editor"
+      appModalFocus
+      (modalEscape)="editor.set(null)"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="edit-name"
+      tabindex="-1"
+    >
+      <div class="modal-header">
+        <div>
+          <p class="section-label">{{ item.account_name }}</p>
+          <h2 id="edit-name">{{ item.description }}</h2>
+          <p class="meta">
+            {{ t('demo.original') }} · {{ item.due_on | textDate }} · {{ item.amount | money }} ₽
+          </p>
+        </div>
+        <button
+          type="button"
+          class="modal-close"
+          [attr.aria-label]="t('accounts.close')"
+          (click)="editor.set(null)"
+        >
+          ×
+        </button>
+      </div>
+      <div class="mode">
+        <button
+          type="button"
+          [attr.aria-pressed]="!paid()"
+          (click)="paid.set(false); attempted.set(false)"
+        >
+          {{ t('demo.planMode') }}
+        </button>
+        <button
+          type="button"
+          [attr.aria-pressed]="paid()"
+          (click)="paid.set(true); attempted.set(false)"
+        >
+          {{ t('demo.factMode') }}
+        </button>
+      </div>
+      <label class="field" for="plan-amount"
+        >{{ t(paid() ? 'demo.factAmount' : 'demo.planAmount') }}
+        <input
+          id="plan-amount"
+          (focus)="$any($event.target).select()"
+          type="text"
+          inputmode="decimal"
+          appDecimalInput="expression"
+          [formControl]="amount"
+          [attr.aria-invalid]="attempted() && !validAmount()"
+        />
+      </label>
+      @if (attempted() && !validAmount()) {
+        <p role="alert" class="field-error">{{ t('scheduling.enterAPositiveAmountWithUpTo') }}</p>
+      }
+      @if (paid()) {
+        <label class="field" for="plan-date"
+          >{{ t('operations.postingDate') }}
+          <input
+            id="plan-date"
+            type="date"
+            [max]="todayIso()"
+            [value]="factDate()"
+            (input)="factDate.set($any($event.target).value)"
+          />
+        </label>
+        @if (attempted() && (!factDate() || factDate() > todayIso())) {
+          <p class="field-error" role="alert">{{ t('operations.validFactDate') }}</p>
+        }
+        <p class="helper important">{{ t('demo.duplicate') }}</p>
+      } @else {
+        <label class="field" for="plan-date"
+          >{{ t('demo.planDate') }}
+          <input
+            id="plan-date"
+            type="date"
+            [value]="due()"
+            (input)="due.set($any($event.target).value)"
+          />
+        </label>
+        @if (attempted() && !due()) {
+          <p class="field-error" role="alert">{{ t('demo.missingDate') }}</p>
+        }
+        <div class="dates">
+          <button
+            type="button"
+            [attr.aria-pressed]="due() === todayIso()"
+            (click)="due.set(todayIso())"
+          >
+            {{ t('demo.today') }}
+          </button>
+          <button
+            type="button"
+            [attr.aria-pressed]="due() === nextDate()"
+            (click)="due.set(nextDate())"
+          >
+            {{ t('demo.tomorrow') }}
+          </button>
+        </div>
+        <p class="helper">{{ t('demo.planHint') }}</p>
+      }
+      @if (selected().includes(item.id)) {
+        <small>{{ t('demo.dropSelection') }}</small>
+      }
+      <div class="final">
+        <button type="button" class="secondary" (click)="editor.set(null)">
+          {{ t('demo.back') }}
+        </button>
+        <button type="button" class="save-edit" (click)="save(item)">
+          {{
+            t(
+              paid()
+                ? item.type === 'income'
+                  ? 'demo.addIncome'
+                  : 'demo.addExpense'
+                : due() !== item.due_on
+                  ? 'scheduling.postpone'
+                  : 'demo.savePlan'
+            )
+          }}
+        </button>
+      </div>
     </section>
   </div>
 }

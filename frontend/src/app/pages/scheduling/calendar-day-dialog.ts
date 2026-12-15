@@ -9,6 +9,7 @@ import { UiMotion } from '../../shared/ui-motion';
 export type ScheduledOperationType = 'income' | 'expense' | 'transfer';
 export type ScheduledOccurrenceStatus = 'pending' | 'confirmed' | 'postponed' | 'cancelled';
 export interface ScheduledOccurrence {
+  demoFactDate?: string;
   id: string;
   source_kind: 'recurring' | 'one_off';
   rule_id: string | null;
@@ -47,6 +48,7 @@ export interface ScheduledCalendarDay {
 export class CalendarDayDialog {
   protected readonly t = t;
   protected readonly motion = inject(UiMotion);
+  readonly editableDemo = input(false);
   readonly previewOnly = input(false);
   readonly day = input.required<ScheduledCalendarDay>();
   readonly baseCurrency = input.required<string>();

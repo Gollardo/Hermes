@@ -1,0 +1,268 @@
+.entry.editable {
+  gap: 0.6rem;
+  padding: 0.32rem 0;
+}
+.entry.editable .choose {
+  flex: 0;
+  align-items: center;
+  display: flex;
+  padding: 0.4rem 0.55rem;
+  justify-content: center;
+}
+.edit-row,
+.edit-row:hover {
+  background: transparent;
+  color: inherit;
+  border: 0;
+  border-radius: 0.4rem;
+  box-shadow: none;
+  text-align: left;
+  flex: 1;
+  min-width: 0;
+  padding: 0.25rem 0.4rem;
+  gap: 0.9rem;
+}
+.edit-row .copy {
+  display: grid;
+  gap: 0.12rem;
+}
+.edit-row .copy strong {
+  width: auto;
+}
+.edit-amount {
+  display: grid;
+  text-align: right;
+  gap: 0.12rem;
+}
+.edit-note {
+  font-size: 0.75rem;
+  color: var(--accent);
+  font-weight: 550;
+}
+.edit-row:hover .edit-note,
+.due:hover .edit-note {
+  text-decoration: underline;
+}
+.move {
+  min-height: 2.25rem;
+  font-size: 0.8rem;
+}
+.editor.modal-card {
+  overflow-y: auto;
+  gap: 1rem;
+}
+.editor .modal-header {
+  align-items: start;
+}
+.editor .meta {
+  font-size: 0.85rem;
+}
+.editor .field {
+  display: grid;
+  gap: 0.35rem;
+  cursor: auto;
+  text-align: left;
+}
+.field input {
+  font-size: 1rem;
+  width: 100%;
+  font-variant-numeric: tabular-nums;
+}
+.editor .mode,
+.dates {
+  display: flex;
+  align-items: center;
+  gap: 0.3rem;
+  flex-wrap: wrap;
+}
+.editor .mode {
+  background: var(--surface-soft);
+  border-radius: 0.7rem;
+  padding: 0.22rem;
+}
+.editor .mode button,
+.dates button {
+  min-height: 2.3rem;
+  flex: 1;
+  background: transparent;
+  color: var(--ink-soft);
+  border: 1px solid transparent;
+  padding: 0.42rem 0.5rem;
+  box-shadow: none;
+  font-size: 0.83rem;
+}
+.editor .mode button[aria-pressed='true'] {
+  border-color: var(--line);
+  background: var(--surface);
+  color: var(--accent-strong);
+  box-shadow: 0 1px 3px #152b2120;
+}
+.editor .mode button:hover,
+.dates button:hover {
+  border-color: var(--accent);
+}
+.dates button {
+  color: var(--accent);
+  background: var(--surface-soft);
+  font-size: 0.78rem;
+}
+.dates button[aria-pressed='true'] {
+  border-color: var(--accent);
+  background: var(--surface-accent);
+}
+.editor .helper {
+  padding: 0;
+}
+.editor .field-error {
+  margin: 0;
+}
+.editor .important {
+  color: var(--warning);
+  background: var(--warning-soft);
+  padding: 0.75rem;
+  border-radius: 0.6rem;
+}
+.result {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 0.86rem;
+  color: var(--accent-strong);
+  background: var(--surface-accent);
+  padding: 0.45rem 1rem;
+  border-radius: 0.75rem;
+}
+.result button {
+  flex: none;
+}
+.days {
+  overflow-x: auto;
+  grid-template-columns: repeat(var(--days), minmax(2.15rem, 1fr));
+}
+.today-list:has(.due:nth-child(3)) {
+  grid-template-columns: minmax(0, 1fr);
+}
+@container (max-width:43rem) {
+  .entry.editable {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    gap: 0.1rem 0.25rem;
+    padding-block: 0.3rem;
+  }
+  .entry.editable .choose {
+    grid-column: 1;
+    grid-row: 1;
+    padding: 0.35rem 0.2rem;
+  }
+  .edit-row {
+    grid-column: 2;
+    grid-row: 1;
+    padding-inline: 0.1rem;
+    gap: 0.35rem;
+  }
+  .edit-row .copy {
+    font-size: 0.8rem;
+  }
+  .edit-row .money,
+  .due .money {
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+  .edit-amount {
+    grid-template-columns: minmax(0, 1fr);
+    min-width: 0;
+    width: min(52%, 7.25rem);
+  }
+  .edit-row .money {
+    grid-column: 1;
+    grid-row: 1;
+  }
+  .editable .edit-row .copy {
+    grid-column: auto;
+  }
+  .editable .edit-note {
+    line-height: 1.15;
+  }
+  .editable .edit-row {
+    padding-block: 0.12rem;
+  }
+  .entry.editable {
+    padding-block: 0.18rem;
+  }
+  .days {
+    grid-template-columns: repeat(var(--days), minmax(1.9rem, 1fr));
+  }
+  .edit-note {
+    font-size: 0.7rem;
+  }
+  .move {
+    grid-column: 2;
+    grid-row: 2;
+    justify-self: start;
+    min-height: 1.75rem;
+    background: transparent;
+    border: none;
+    color: var(--accent);
+    padding: 0 0.12rem;
+    font-size: 0.75rem;
+  }
+  .editable .quick {
+    grid-column: 3;
+    grid-row: 1;
+  }
+  .today .due:has(.edit-note) {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    row-gap: 0.05rem;
+  }
+  .due:has(.edit-note) .icon {
+    display: none;
+  }
+  .due:has(.edit-note) .copy {
+    grid-row: 1/3;
+    grid-column: 1;
+  }
+  .due:has(.edit-note) .edit-note {
+    grid-column: 2;
+    justify-self: end;
+  }
+}
+@media (max-width: 38rem) {
+  .editor.modal-card {
+    gap: 0.75rem;
+  }
+  .editor .final button {
+    font-size: 0.78rem;
+    padding-inline: 0.55rem;
+    flex-shrink: 1;
+  }
+  .editor .mode button {
+    font-size: 0.78rem;
+    padding: 0.35rem 0.18rem;
+  }
+}
+
+@container (max-width: 20rem) {
+  .backlog .title h2 {
+    font-size: 0.96rem;
+  }
+  .backlog .title {
+    gap: 0.28rem;
+  }
+  .backlog .heading {
+    gap: 0.1rem;
+  }
+  .backlog .quiet {
+    padding-inline: 0.15rem;
+  }
+  .backlog .bulk label {
+    font-size: 0.73rem;
+  }
+  .backlog .bulk {
+    gap: 0.25rem;
+    padding-right: 0.15rem;
+  }
+  .backlog .days button {
+    min-height: 3.85rem;
+  }
+}

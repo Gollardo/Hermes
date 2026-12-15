@@ -267,3 +267,7 @@
     padding: 0.3rem 0.5rem;
   }
 }
+
+.demo-header ~ app-calendar-day-dialog {
+  display: contents;
+}

@@ -1,6 +1,28 @@
 import type { ru } from './ru';
 
 export const en = {
+  'demo.edit': 'Edit amount or date · {name}',
+  'demo.editHint': 'Edit amount',
+  'demo.select': 'Select for cancellation · {name}, {date}',
+  'demo.noToday': 'No open plans for today.',
+  'demo.original': 'Planned',
+  'demo.planMode': 'Edit plan',
+  'demo.factMode': 'Confirm actual',
+  'demo.planAmount': 'Planned amount, ₽',
+  'demo.factAmount': 'Actual amount, ₽',
+  'demo.planDate': 'Planned date',
+  'demo.missingDate': 'Enter the planned date.',
+  'demo.tomorrow': 'Tomorrow',
+  'demo.planHint':
+    'Only this occurrence will change. Journal entries, balances and other repeats stay intact.',
+  'demo.duplicate':
+    'Confirming creates a new entry. If the statement already recorded this transaction, that would be a duplicate. This prototype only simulates the entry.',
+  'demo.savePlan': 'Save plan',
+  'demo.addIncome': 'Record income',
+  'demo.addExpense': 'Record expense',
+  'demo.saved': 'Plan updated',
+  'demo.recorded': 'Actual recorded in demo',
+  'demo.dropSelection': 'This plan will be removed from the cancellation selection.',
   'demo.hint': 'The statement has been posted. Review the outstanding plans for 8–14 December.',
   'demo.reset': 'Reset demo',
   'demo.gridFilter': 'Filters apply to the month grid only.',
@@ -22,7 +44,7 @@ export const en = {
   'demo.pickAll': 'Select the whole week',
   'demo.pickDay': 'Select all for {date}',
   'demo.ratio': 'Selected {n} of {total}',
-  'demo.moved': 'Moved from 7 December',
+  'demo.moved': 'Moved from {date}',
   'demo.single': 'Cancel only {name} for {date}',
   'demo.clear': 'Clear selection',
   'demo.inspect': 'Review cancellation',

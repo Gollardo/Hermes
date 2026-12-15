@@ -29,14 +29,22 @@
     </div>
     <div class="calendar-day-dialog-list">
       @for (occurrence of day().occurrences; track occurrence.id) {
-        @if (previewOnly()) {
+        @if (
+          previewOnly() &&
+          (!editableDemo() ||
+            occurrence.status === 'cancelled' ||
+            occurrence.status === 'confirmed')
+        ) {
           <div class="calendar-day-dialog-item preview">
             <span
               ><strong>{{ occurrenceTitle(occurrence) }}</strong>
               <small
                 >{{ occurrence.account_name }} ·
-                {{ occurrence.overdue ? t('home.overdue') : statusLabel(occurrence.status) }}</small
-              ></span
+                {{ occurrence.overdue ? t('home.overdue') : statusLabel(occurrence.status) }}
+                @if (occurrence.demoFactDate) {
+                  · {{ occurrence.demoFactDate | textDate }}
+                }
+              </small></span
             >
             <strong
               >{{ occurrence.type === 'expense' ? '−' : '+' }}{{ occurrence.amount | money }}
@@ -69,6 +77,9 @@
                 >{{ typeLabel(occurrence.type) }} ·
                 {{ occurrence.overdue ? t('home.overdue') : statusLabel(occurrence.status) }}</small
               >
+              @if (editableDemo() && occurrence.status === 'postponed') {
+                <small>{{ t('demo.moved', { date: (occurrence.scheduled_on | textDate) }) }}</small>
+              }
               @if (occurrence.preserve_from_series_shift) {
                 <small>{{ t('scheduling.preservedDuringSeriesShift') }}</small>
               }

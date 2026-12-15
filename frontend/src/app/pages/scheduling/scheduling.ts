@@ -8,6 +8,7 @@ import {
   computed,
   inject,
   signal,
+  viewChild,
 } from '@angular/core';
 import { NonNullableFormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
@@ -165,10 +166,36 @@ export class SchedulingPage implements OnInit {
   protected readonly demo =
     !environment.production && !!document.querySelector('meta[name="hermes-calendar-demo"]');
   protected readonly demoCancelled = signal<string[]>([]);
+  protected readonly demoPanel = viewChild(CatchupPrototype);
+  protected readonly demoChanges = signal<Record<string, ExpectedOccurrence>>({});
   protected readonly demoRows = computed(() =>
-    this.upcoming().filter((item) => !this.demoCancelled().includes(item.id)),
+    this.demoProjection(this.upcoming()).filter(
+      (item) => item.due_on <= this.today() && this.actionable(item),
+    ),
   );
 
+  protected saveDemoItem(item: ExpectedOccurrence): void {
+    this.demoChanges.update((changes) => ({ ...changes, [item.id]: item }));
+  }
+
+  private demoProjection(rows: ExpectedOccurrence[], grid = false): ExpectedOccurrence[] {
+    const byId = new Map(rows.map((row) => [row.id, row]));
+    for (const edit of Object.values(this.demoChanges())) byId.set(edit.id, edit);
+    const filters = this.filters.getRawValue();
+    return [...byId.values()]
+      .filter(
+        (item) =>
+          !grid ||
+          ((!filters.accountId || item.account_id === filters.accountId) &&
+            (!filters.type || item.type === filters.type)),
+      )
+      .map<ExpectedOccurrence>((item) =>
+        this.demoCancelled().includes(item.id)
+          ? { ...item, status: 'cancelled', overdue: false, manually_modified: true }
+          : item,
+      )
+      .sort((a, b) => a.due_on.localeCompare(b.due_on));
+  }
   protected demoToday(): void {
     this.selectedCalendarDay.set({
       iso: this.today(),
@@ -261,13 +288,10 @@ export class SchedulingPage implements OnInit {
     const { start } = calendarGridRange(month);
     const selected = parseIsoDate(month);
     const byDate = new Map<string, ExpectedOccurrence[]>();
-    for (const occurrence of this.calendarOccurrences()) {
+    const rows = this.calendarOccurrences();
+    for (const occurrence of this.demo ? this.demoProjection(rows, true) : rows) {
       const items = byDate.get(occurrence.due_on) ?? [];
-      items.push(
-        this.demo && this.demoCancelled().includes(occurrence.id)
-          ? { ...occurrence, status: 'cancelled', overdue: false, manually_modified: true }
-          : occurrence,
-      );
+      items.push(occurrence);
       byDate.set(occurrence.due_on, items);
     }
     return Array.from({ length: 42 }, (_, index) => {
@@ -608,6 +632,14 @@ export class SchedulingPage implements OnInit {
   }
 
   protected openOccurrenceEditor(occurrence: ExpectedOccurrence): void {
+    if (this.demo) {
+      const panel = this.demoPanel();
+      if (panel?.variant() === 'B' && this.actionable(occurrence)) {
+        this.closeCalendarDay();
+        requestAnimationFrame(() => panel.edit(occurrence));
+      }
+      return;
+    }
     if (occurrence.source_kind === 'one_off') {
       void this.router.navigate(['/operations'], { queryParams: { plan: occurrence.id } });
       return;

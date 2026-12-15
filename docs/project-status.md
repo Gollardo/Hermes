@@ -214,11 +214,15 @@ was changed, and private fixtures/screenshots are outside the repository.
 
 The owner requested a [comparison of Calendar and Forecast interactions](https://github.com/Gollardo/Hermes/issues/18).
 The [catch-up prototype](ui-ux/screens/calendar.md) compares a compact list,
-one day at a time and a separate week dialog. The next step is an owner
-[walkthrough of a week of overdue plans](https://github.com/Gollardo/Hermes/issues/19).
+one day at a time and a separate week dialog. The owner preferred the day
+view. The next step is to [review the revised day view](https://github.com/Gollardo/Hermes/issues/19)
+with an editor for individual dates and amounts. Editing a single recurring
+plan before confirmation remains a prototype hypothesis.
 Local Chrome checks at 320, 390, 1 100 and 1 440 CSS pixels covered selection
 across dates and variants, backing out, single and group cancellation, the
-empty state, reset and preservation of today's items, future events and rules.
+empty state, reset and preservation of today's items, future events and rules
+during cancellation. The revised editor was checked for exact amount entry,
+rescheduling, opening from the grid and simulated confirmation.
 The demo has no live backend. Real devices and production are untested.
 The directory below the grid and the forecast chart remain separate reviews.
 Release milestones are unchanged.

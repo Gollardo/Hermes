@@ -33,6 +33,8 @@
   @if (demo && today() && upcoming().length) {
     <app-catchup-prototype
       [items]="demoRows()"
+      [todayIso]="today()"
+      (changed)="saveDemoItem($event)"
       [cancelledCount]="demoCancelled().length"
       (cancelled)="demoCancelled.set(demoCancelled().concat($event))"
       (showToday)="demoToday()"
@@ -454,6 +456,7 @@
     <app-calendar-day-dialog
       [day]="selectedDay"
       [previewOnly]="demo"
+      [editableDemo]="demo && demoPanel()?.variant() === 'B'"
       [baseCurrency]="baseCurrency()"
       (closed)="closeCalendarDay()"
       (occurrenceSelected)="openOccurrenceEditor($event)"

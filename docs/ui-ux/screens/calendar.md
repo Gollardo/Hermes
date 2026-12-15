@@ -14,8 +14,11 @@ reload restores the original week.
 
 - `/calendar?variant=A` shows a compact scrollable list. The checkbox selects
   a date and the cross at the end of a row reviews that occurrence alone.
-- `/calendar?variant=B` shows one day at a time. Compare day selection with
-  picking individual items while moving between dates.
+- `/calendar?variant=B` shows one day at a time. The owner preferred this
+  layout and asked how to reschedule or correct an amount. The revised
+  version keeps selection on the checkbox. Clicking the name or amount
+  opens a separate editor. Move focuses the date with Today and Tomorrow
+  shortcuts. The same editor opens from Today and actionable day details.
 - `/calendar?variant=C` keeps the week behind one action. Its dialog groups
   existing occurrences by rule and offers individual dates as exceptions.
 
@@ -25,10 +28,19 @@ back out, return to the selection and apply once. Verify the electricity bill
 remains open, today's items and tomorrow's repeat stay visible and the grid
 reflects the cancelled dates. Try clearing the remaining backlog.
 
-For comparison, only overdue occurrences are eligible, one review precedes
-each cancellation and the calendar filters affect only the month grid. These
-are prototype assumptions. Today's plans, day details and rules are read-only.
-There is no posting, matching or persistent cancellation in this demo.
+In revised B, move a lunch to tomorrow and change its amount. Reopen it from
+the month grid. Compare changing one plan with confirming an actual expense
+on a non-future date. Confirmation warns about creating a duplicate if the
+statement already recorded the expense. Editing a selected occurrence removes
+it from the cancellation selection. Other selections and repeats stay intact.
+
+The comparison limits group cancellation to overdue occurrences, reviews the
+selection once and applies calendar filters only to the grid. These are
+prototype assumptions. Editing the planned amount of one recurring occurrence
+before confirmation is an additional design hypothesis. The current application
+supports a reviewed amount at confirmation. The fixture has no rules that
+shift the series. Rules are read-only and there is no real posting, matching
+or persistent cancellation.
 
 ## Day dialog boundary — 2026-10-21
 

@@ -1,4 +1,7 @@
 // Three disposable backlog reviews on the existing /calendar?variant=A|B|C route.
+import { FormControl, ReactiveFormsModule } from '@angular/forms';
+import { DecimalInput, moneyExpressionPayload } from '../../shared/decimal-input';
+import { DateTextPipe } from '../../shared/date-text.pipe';
 import { NgTemplateOutlet } from '@angular/common';
 import {
   ChangeDetectionStrategy,
@@ -18,9 +21,21 @@ import type { ScheduledOccurrence as Item } from './calendar-day-dialog';
 
 @Component({
   selector: 'app-catchup-prototype',
-  imports: [MoneyPipe, ModalFocus, NgTemplateOutlet, PrototypeSwitcher],
+  imports: [
+    DecimalInput,
+    DateTextPipe,
+    ReactiveFormsModule,
+    MoneyPipe,
+    ModalFocus,
+    NgTemplateOutlet,
+    PrototypeSwitcher,
+  ],
   templateUrl: './catchup-prototype.html',
-  styleUrls: ['./catchup-prototype.css', './catchup-prototype-dialog.css'],
+  styleUrls: [
+    './catchup-prototype.css',
+    './catchup-prototype-dialog.css',
+    './catchup-prototype-editor.css',
+  ],
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class CatchupPrototype {
@@ -28,6 +43,70 @@ export class CatchupPrototype {
   readonly cancelledCount = input.required<number>();
   readonly cancelled = output<string[]>();
   readonly showToday = output<void>();
+  readonly todayIso = input.required<string>();
+  readonly changed = output<Item>();
+  readonly editor = signal<Item | null>(null);
+  readonly amount = new FormControl('', { nonNullable: true });
+  readonly due = signal('');
+  readonly factDate = signal('');
+  readonly paid = signal(false);
+  readonly attempted = signal(false);
+  readonly result = signal<{ item: Item; date: string } | null>(null);
+  readonly nextDate = computed(() => {
+    const next = new Date(this.todayIso());
+    next.setUTCDate(next.getUTCDate() + 1);
+    return next.toISOString().slice(0, 10);
+  });
+
+  edit(item: Item, move = false) {
+    this.paid.set(false);
+    this.due.set(item.due_on);
+    this.factDate.set(item.due_on < this.todayIso() ? item.due_on : this.todayIso());
+    this.amount.reset(item.amount);
+    this.attempted.set(false);
+    this.editor.set(item);
+    requestAnimationFrame(() => {
+      if (move) document.getElementById('plan-date')?.focus();
+      else {
+        const input = document.getElementById('plan-amount') as HTMLInputElement | null;
+        input?.focus();
+        input?.select();
+      }
+    });
+  }
+
+  validAmount() {
+    const value = moneyExpressionPayload(this.amount.value);
+    return value && !value.startsWith('-') && /[1-9]/.test(value) ? value : null;
+  }
+
+  save(item: Item) {
+    const amount = this.validAmount();
+    const date = this.paid() ? this.factDate() : this.due();
+    this.attempted.set(true);
+    if (!amount || !date || (this.paid() && date > this.todayIso())) {
+      document.getElementById(!amount ? 'plan-amount' : 'plan-date')?.focus();
+      return;
+    }
+    const moved = !this.paid() && date !== item.due_on;
+    const oneOff = item.source_kind === 'one_off';
+    const revised: Item = {
+      ...item,
+      amount,
+      due_on: moved ? date : item.due_on,
+      scheduled_on: moved && oneOff ? date : item.scheduled_on,
+      status: this.paid() ? 'confirmed' : moved ? (oneOff ? 'pending' : 'postponed') : item.status,
+      manually_modified: true,
+      overdue: !this.paid() && date < this.todayIso(),
+      ...(this.paid() ? { demoFactDate: date } : {}),
+    };
+    this.selected.update((ids) => ids.filter((id) => id !== item.id));
+    if (revised.overdue) this.focusDate.set(date);
+    this.changed.emit(revised);
+    this.result.set({ item: revised, date });
+    this.editor.set(null);
+  }
+
   readonly t = t;
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
@@ -51,7 +130,11 @@ export class CatchupPrototype {
   readonly groups = computed(() => {
     const groups = new Map<string, Item[]>();
     for (const item of this.past()) {
-      const key = item.rule_id ?? item.id;
+      const key = [
+        item.rule_id ?? item.id,
+        item.amount,
+        item.status === 'postponed' ? item.id : '',
+      ].join('/');
       const group = groups.get(key) ?? [];
       group.push(item);
       groups.set(key, group);
@@ -127,6 +210,7 @@ export class CatchupPrototype {
     } else this.weekOpen.set(false);
   }
   apply() {
+    this.result.set(null);
     const ids = this.review().map((item) => item.id);
     const remaining = this.past().filter((row) => !ids.includes(row.id));
     const current = this.day()?.iso;
