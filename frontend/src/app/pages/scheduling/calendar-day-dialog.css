@@ -63,3 +63,7 @@
     gap: 0.35rem;
   }
 }
+
+.preview::after {
+  display: none;
+}

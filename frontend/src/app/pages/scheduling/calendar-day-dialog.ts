@@ -47,6 +47,7 @@ export interface ScheduledCalendarDay {
 export class CalendarDayDialog {
   protected readonly t = t;
   protected readonly motion = inject(UiMotion);
+  readonly previewOnly = input(false);
   readonly day = input.required<ScheduledCalendarDay>();
   readonly baseCurrency = input.required<string>();
   readonly closed = output<void>();

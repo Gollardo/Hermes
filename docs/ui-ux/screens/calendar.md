@@ -1,5 +1,35 @@
 # Calendar and recurring operations direction
 
+## Catch-up prototype only — 2026-12-15
+
+The [review of overdue plans](https://github.com/Gollardo/Hermes/issues/19)
+compares three interactions above the existing month grid. On the disposable
+`codex/prototype-calendar-catchup` branch, run `npm --prefix frontend run prototype:calendar`
+with frontend dependencies installed. Open the printed loopback address.
+The host serves synthetic data only and never forwards requests to Hermes.
+
+Use the floating arrows or Left and Right outside a form control or dialog.
+All variants share one selection in the current tab. The reset button or a
+reload restores the original week.
+
+- `/calendar?variant=A` shows a compact scrollable list. The checkbox selects
+  a date and the cross at the end of a row reviews that occurrence alone.
+- `/calendar?variant=B` shows one day at a time. Compare day selection with
+  picking individual items while moving between dates.
+- `/calendar?variant=C` keeps the week behind one action. Its dialog groups
+  existing occurrences by rule and offers individual dates as exceptions.
+
+Start with fourteen open plans from 8–14 December, two due today and the next
+lunch tomorrow. Select all lunches except 11 December. Check the six dates,
+back out, return to the selection and apply once. Verify the electricity bill
+remains open, today's items and tomorrow's repeat stay visible and the grid
+reflects the cancelled dates. Try clearing the remaining backlog.
+
+For comparison, only overdue occurrences are eligible, one review precedes
+each cancellation and the calendar filters affect only the month grid. These
+are prototype assumptions. Today's plans, day details and rules are read-only.
+There is no posting, matching or persistent cancellation in this demo.
+
 ## Day dialog boundary — 2026-10-21
 
 The selected-day dialog is an isolated presentational component. Scheduling retains occurrence

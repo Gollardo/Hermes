@@ -1,6 +1,6 @@
 # Project status
 
-Last reviewed: 2026-12-14. This is the current release snapshot, not a task log.
+Last reviewed: 2026-12-15. This is the current release snapshot, not a task log.
 Detailed history belongs in [CHANGELOG](../CHANGELOG.md); future scope belongs in
 [roadmap](roadmap.md). Domain rules remain authoritative under [domains](index.md#domains).
 
@@ -209,6 +209,19 @@ row), format disclosure, source disclosure, empty selection, and 390 px reflow
 without page overflow. A synthetic CSV exercised editable operation fields and
 an exact negative account effect without posting. No production data or service
 was changed, and private fixtures/screenshots are outside the repository.
+
+## Calendar and Forecast design review — 2026-12-15
+
+The owner requested a [comparison of Calendar and Forecast interactions](https://github.com/Gollardo/Hermes/issues/18).
+The [catch-up prototype](ui-ux/screens/calendar.md) compares a compact list,
+one day at a time and a separate week dialog. The next step is an owner
+[walkthrough of a week of overdue plans](https://github.com/Gollardo/Hermes/issues/19).
+Local Chrome checks at 320, 390, 1 100 and 1 440 CSS pixels covered selection
+across dates and variants, backing out, single and group cancellation, the
+empty state, reset and preservation of today's items, future events and rules.
+The demo has no live backend. Real devices and production are untested.
+The directory below the grid and the forecast chart remain separate reviews.
+Release milestones are unchanged.
 
 ## Statement review by day — 2026-12-14
 

@@ -1,0 +1,313 @@
+<div class="arrangement">
+  <section class="panel today">
+    <div class="heading">
+      <h2>{{ t('demo.today') }}</h2>
+      <span class="date">{{ date(today()[0].due_on) }}</span>
+    </div>
+    <div class="today-list">
+      @for (item of today(); track item.id) {
+        <button
+          type="button"
+          class="due"
+          (click)="showToday.emit()"
+          [attr.aria-label]="t('demo.viewToday', { name: item.description })"
+        >
+          <span class="icon">
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              @if ($first) {
+                <path d="M4 3v5q0 3 3 3t3-3V3M7 3v18M19 21V3c-3 1-5 5-5 10h5" />
+              } @else {
+                <rect x="6" y="2" width="12" height="20" rx="3" />
+                <path d="M11 18h2" />
+              }
+            </svg>
+          </span>
+          <span class="copy"
+            ><strong>{{ item.description }}</strong
+            ><small>{{ item.account_name }}</small></span
+          >
+          <strong class="money">−{{ item.amount | money }} ₽</strong>
+          <span class="chev" aria-hidden="true">›</span>
+        </button>
+      }
+    </div>
+  </section>
+  <section class="panel backlog" [class.short]="variant() === 'C' || collapsed() || !past().length">
+    <div class="heading" id="catchup-result" tabindex="-1">
+      <div>
+        <div class="title">
+          <h2>{{ t(past().length ? 'demo.past' : 'demo.empty') }}</h2>
+          @if (past().length) {
+            <span class="number">{{ past().length }}</span>
+          }
+        </div>
+        <p class="meta" role="status">
+          @if (past().length) {
+            {{ range() }}
+          }
+          @if (cancelledCount()) {
+            @if (past().length) {
+              ·
+            }
+            {{ t('demo.cancelled', { n: cancelledCount() }) }}
+          }
+          @if ((collapsed() || variant() === 'C') && picked().length) {
+            · {{ t('demo.selected', { n: picked().length }) }}
+          }
+        </p>
+      </div>
+      @if (past().length) {
+        @if (variant() === 'C') {
+          <button type="button" class="launch" (click)="weekOpen.set(true)">
+            {{ t('demo.open') }} <span aria-hidden="true">→</span>
+          </button>
+        } @else {
+          <button
+            type="button"
+            class="quiet"
+            [attr.aria-expanded]="!collapsed()"
+            (click)="collapsed.set(!collapsed())"
+          >
+            {{ t(collapsed() ? 'demo.expand' : 'demo.fold') }}
+            <svg viewBox="0 0 20 20" [class.up]="!collapsed()" aria-hidden="true">
+              <path d="m5 7 5 5 5-5" />
+            </svg>
+          </button>
+        }
+      }
+    </div>
+
+    @if (past().length && !collapsed()) {
+      @switch (variant()) {
+        @case ('A') {
+          <ng-container
+            *ngTemplateOutlet="bulk; context: { $implicit: past(), text: t('demo.pickAll') }"
+          />
+          <div class="list" tabindex="0" role="group" [attr.aria-label]="t('demo.past')">
+            @for (item of past(); track item.id) {
+              <ng-container *ngTemplateOutlet="row; context: { $implicit: item }" />
+            }
+          </div>
+          <ng-container *ngTemplateOutlet="actions" />
+        }
+        @case ('B') {
+          @if (day(); as current) {
+            <div class="days" [style.--days]="days().length">
+              @for (d of days(); track d.iso) {
+                <button
+                  type="button"
+                  [attr.aria-label]="
+                    date(d.iso) +
+                    ' · ' +
+                    t('demo.ratio', { n: count(d.rows), total: d.rows.length })
+                  "
+                  [attr.aria-pressed]="current.iso === d.iso"
+                  (click)="focusDate.set(d.iso)"
+                >
+                  <small>{{ date(d.iso, 'weekday') }}</small>
+                  <strong>{{ d.iso.slice(-2) }}</strong>
+                  <span class="dots" aria-hidden="true">
+                    @for (item of d.rows; track item.id) {
+                      <i [class.marked]="selected().includes(item.id)"></i>
+                    }
+                  </span>
+                </button>
+              }
+            </div>
+            <ng-container
+              *ngTemplateOutlet="
+                bulk;
+                context: {
+                  $implicit: current.rows,
+                  text: t('demo.pickDay', { date: date(current.iso) }),
+                }
+              "
+            />
+            @for (item of current.rows; track item.id) {
+              <ng-container *ngTemplateOutlet="row; context: { $implicit: item }" />
+            }
+            <ng-container *ngTemplateOutlet="actions" />
+          }
+        }
+      }
+    }
+  </section>
+</div>
+
+<ng-template #bulk let-rows let-text="text">
+  <div class="bulk">
+    <label>
+      <input
+        type="checkbox"
+        [checked]="count(rows) === rows.length"
+        [indeterminate]="count(rows) > 0 && count(rows) < rows.length"
+        (change)="toggle(rows)"
+      />
+      <span>{{ text }}</span>
+    </label>
+    <span>{{ count(rows) }} / {{ rows.length }}</span>
+  </div>
+</ng-template>
+<ng-template #row let-item>
+  <div class="entry" [class.chosen]="selected().includes(item.id)">
+    <label>
+      <input type="checkbox" [checked]="selected().includes(item.id)" (change)="toggle([item])" />
+      @if (variant() === 'A') {
+        <time [attr.datetime]="item.due_on">{{ date(item.due_on, 'short') }}</time>
+      }
+      <span class="copy">
+        <strong>{{ item.description }}</strong>
+        <small
+          >{{ item.account_name
+          }}{{
+            item.status === 'postponed'
+              ? ' · ' + t('demo.moved')
+              : item.source_kind === 'one_off'
+                ? ' · ' + t('scheduling.oneOff')
+                : ''
+          }}</small
+        >
+      </span>
+      <strong class="money">−{{ item.amount | money }} ₽</strong>
+    </label>
+    <button
+      class="quick"
+      type="button"
+      (click)="inspect([item])"
+      [title]="t('demo.single', { name: item.description, date: date(item.due_on) })"
+      [attr.aria-label]="t('demo.single', { name: item.description, date: date(item.due_on) })"
+    >
+      <svg viewBox="0 0 24 24" aria-hidden="true">
+        <circle cx="12" cy="12" r="9" />
+        <path d="m9 9 6 6m-6 0 6-6" />
+      </svg>
+    </button>
+  </div>
+</ng-template>
+<ng-template #actions>
+  <div class="decision">
+    <div class="selection">
+      <strong aria-live="polite">{{ t('demo.selected', { n: picked().length }) }}</strong>
+      <button type="button" class="quiet" [disabled]="!picked().length" (click)="selected.set([])">
+        {{ t('demo.clear') }}
+      </button>
+    </div>
+    <button type="button" class="inspect" (click)="inspect(picked())" [disabled]="!picked().length">
+      {{ t('demo.inspect') }}
+    </button>
+  </div>
+</ng-template>
+
+@if (weekOpen() || review().length) {
+  <div class="modal-backdrop">
+    <section
+      class="modal-card"
+      [class.week]="weekOpen()"
+      appModalFocus
+      (modalEscape)="back()"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="modal-heading"
+      tabindex="-1"
+    >
+      <div class="modal-header">
+        <div>
+          <p class="section-label">{{ review().length ? t('demo.check') : range() }}</p>
+          <h2 id="modal-heading" aria-live="polite">
+            {{ review().length ? t('demo.review', { n: review().length }) : t('demo.byRule') }}
+          </h2>
+        </div>
+        <button
+          type="button"
+          class="modal-close"
+          [attr.aria-label]="t(review().length && weekOpen() ? 'demo.back' : 'accounts.close')"
+          (click)="back()"
+        >
+          ×
+        </button>
+      </div>
+      @if (weekOpen()) {
+        <div
+          class="week-body"
+          [hidden]="review().length > 0"
+          [attr.inert]="review().length ? true : null"
+        >
+          <p class="helper">{{ t('demo.weekHint') }}</p>
+          <ng-container
+            *ngTemplateOutlet="bulk; context: { $implicit: past(), text: t('demo.pickAll') }"
+          />
+          <div class="group-list">
+            @for (group of groups(); track group[0].id) {
+              @let first = group[0];
+              <div class="rule">
+                <label>
+                  <input
+                    type="checkbox"
+                    [checked]="count(group) === group.length"
+                    [indeterminate]="count(group) > 0 && count(group) < group.length"
+                    (change)="toggle(group)"
+                  />
+                  <span class="copy">
+                    <strong>{{ first.description }}</strong>
+                    <small
+                      >{{ first.account_name }} ·
+                      {{
+                        first.status === 'postponed'
+                          ? t('demo.moved')
+                          : first.source_kind === 'one_off'
+                            ? t('scheduling.oneOff')
+                            : t('scheduling.recurring')
+                      }}</small
+                    >
+                  </span>
+                  <strong class="money"
+                    >{{ group.length > 1 ? group.length + ' × ' : ''
+                    }}{{ first.amount | money }} ₽</strong
+                  >
+                </label>
+                <div class="chips">
+                  @for (item of group; track item.id) {
+                    <button
+                      type="button"
+                      [attr.aria-pressed]="selected().includes(item.id)"
+                      (click)="toggle([item])"
+                      [attr.aria-label]="item.description + ' · ' + date(item.due_on)"
+                    >
+                      @if (selected().includes(item.id)) {
+                        <span aria-hidden="true">✓</span>
+                      }
+                      {{ date(item.due_on, 'short') }}
+                    </button>
+                  }
+                </div>
+              </div>
+            }
+          </div>
+          <ng-container *ngTemplateOutlet="actions" />
+        </div>
+      }
+      @if (review().length) {
+        <p class="helper">{{ t('demo.consequence') }}</p>
+        <div class="summary" tabindex="0" role="group" [attr.aria-label]="t('demo.check')">
+          @for (item of review(); track item.id) {
+            <div class="check-row">
+              <time>{{ date(item.due_on, 'short') }}</time>
+              <span class="copy"
+                ><strong>{{ item.description }}</strong
+                ><small>{{ item.account_name }}</small></span
+              >
+              <strong class="money">−{{ item.amount | money }} ₽</strong>
+            </div>
+          }
+        </div>
+        <div class="final">
+          <button type="button" class="secondary" (click)="back()">{{ t('demo.back') }}</button>
+          <button type="button" class="apply" (click)="apply()">
+            {{ t('demo.apply', { n: review().length }) }}
+          </button>
+        </div>
+      }
+    </section>
+  </div>
+}
+<app-prototype-switcher [label]="label()" (step)="switchView($event)" />

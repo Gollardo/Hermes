@@ -26,6 +26,7 @@ import {
 } from '../../shared/decimal-input';
 import { ModalFocus } from '../../shared/modal-focus';
 import { revealInvalidFields } from '../../shared/form-validation';
+import { CatchupPrototype } from './catchup-prototype';
 import { CalendarDayDialog } from './calendar-day-dialog';
 
 type OperationType = 'income' | 'expense' | 'transfer';
@@ -145,6 +146,7 @@ interface UpcomingGroup {
     DecimalInput,
     ModalFocus,
     CalendarDayDialog,
+    CatchupPrototype,
   ],
   templateUrl: './scheduling.html',
   styleUrls: ['../directory.css', './scheduling.css', './scheduling-actions.css'],
@@ -158,6 +160,27 @@ export class SchedulingPage implements OnInit {
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
   private occurrenceRequestId = 0;
+
+  // Throwaway UI on /calendar. Only the isolated demo host supplies this marker.
+  protected readonly demo =
+    !environment.production && !!document.querySelector('meta[name="hermes-calendar-demo"]');
+  protected readonly demoCancelled = signal<string[]>([]);
+  protected readonly demoRows = computed(() =>
+    this.upcoming().filter((item) => !this.demoCancelled().includes(item.id)),
+  );
+
+  protected demoToday(): void {
+    this.selectedCalendarDay.set({
+      iso: this.today(),
+      day: 15,
+      today: true,
+      inMonth: true,
+      occurrences: this.demoRows().filter((item) => item.due_on === this.today()),
+    });
+  }
+  protected resetDemo(): void {
+    window.location.reload();
+  }
 
   protected readonly accounts = signal<Account[]>([]);
   protected readonly categories = signal<Category[]>([]);
@@ -240,7 +263,11 @@ export class SchedulingPage implements OnInit {
     const byDate = new Map<string, ExpectedOccurrence[]>();
     for (const occurrence of this.calendarOccurrences()) {
       const items = byDate.get(occurrence.due_on) ?? [];
-      items.push(occurrence);
+      items.push(
+        this.demo && this.demoCancelled().includes(occurrence.id)
+          ? { ...occurrence, status: 'cancelled', overdue: false, manually_modified: true }
+          : occurrence,
+      );
       byDate.set(occurrence.due_on, items);
     }
     return Array.from({ length: 42 }, (_, index) => {
@@ -769,17 +796,17 @@ export class SchedulingPage implements OnInit {
       .set('due_from', range.start)
       .set('due_to', range.end);
     let upcomingParams = new HttpParams()
-      .set('page_size', '12')
+      .set('page_size', this.demo ? '100' : '12')
       .set('due_to', this.today())
       .append('status', 'pending')
       .append('status', 'postponed');
     if (filters.accountId) {
       calendarParams = calendarParams.set('account_id', filters.accountId);
-      upcomingParams = upcomingParams.set('account_id', filters.accountId);
+      if (!this.demo) upcomingParams = upcomingParams.set('account_id', filters.accountId);
     }
     if (filters.type) {
       calendarParams = calendarParams.set('type', filters.type);
-      upcomingParams = upcomingParams.set('type', filters.type);
+      if (!this.demo) upcomingParams = upcomingParams.set('type', filters.type);
     }
     forkJoin({
       calendar: this.loadAllOccurrences(calendarParams),

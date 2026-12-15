@@ -29,7 +29,21 @@
     </div>
     <div class="calendar-day-dialog-list">
       @for (occurrence of day().occurrences; track occurrence.id) {
-        @if (occurrence.status === 'confirmed' && occurrence.actual_operation_id) {
+        @if (previewOnly()) {
+          <div class="calendar-day-dialog-item preview">
+            <span
+              ><strong>{{ occurrenceTitle(occurrence) }}</strong>
+              <small
+                >{{ occurrence.account_name }} ·
+                {{ occurrence.overdue ? t('home.overdue') : statusLabel(occurrence.status) }}</small
+              ></span
+            >
+            <strong
+              >{{ occurrence.type === 'expense' ? '−' : '+' }}{{ occurrence.amount | money }}
+              {{ baseCurrency() }}</strong
+            >
+          </div>
+        } @else if (occurrence.status === 'confirmed' && occurrence.actual_operation_id) {
           <a
             class="calendar-day-dialog-item confirmed-link"
             routerLink="/operations"

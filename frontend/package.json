@@ -3,6 +3,7 @@
   "version": "1.1.0",
   "scripts": {
     "ng": "ng",
+    "prototype:calendar": "ng build --configuration development --source-map=false --output-path dist/calendar-prototype && node calendar-prototype.mjs",
     "start": "ng serve --proxy-config proxy.conf.js",
     "build": "ng build",
     "watch": "ng build --watch --configuration development",

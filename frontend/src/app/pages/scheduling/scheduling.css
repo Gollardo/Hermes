@@ -234,3 +234,36 @@
     grid-template-columns: minmax(0, 1fr);
   }
 }
+
+.demo-reset {
+  font-size: 0.8rem;
+  min-height: 2.45rem;
+  padding: 0.45rem 0.8rem;
+}
+@media (max-width: 44rem) {
+  .demo-header {
+    position: relative;
+    display: block;
+    padding-bottom: 0.8rem;
+  }
+  .demo-header .eyebrow {
+    display: none;
+  }
+  .demo-header h1 {
+    margin: 0 0 0.45rem;
+    font-size: 1.55rem;
+  }
+  .demo-header p:not(.eyebrow) {
+    font-size: 0.8rem;
+  }
+  .demo-header .page-actions {
+    position: absolute;
+    right: 0;
+    top: -0.25rem;
+  }
+  .demo-reset {
+    font-size: 0.72rem;
+    min-height: 2.1rem;
+    padding: 0.3rem 0.5rem;
+  }
+}
