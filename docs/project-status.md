@@ -248,8 +248,12 @@ editing a subscription, an empty search and re-enabling a disabled rule.
 The [forecast comparison](ui-ux/screens/forecast.md) is available on
 `codex/prototype-forecast` with `npm --prefix frontend run prototype:forecast`.
 The original chart and three alternatives use the same synthetic daily
-forecast for all accounts in free-money mode. The next step is
-[owner feedback on the three interactions](https://github.com/Gollardo/Hermes/issues/22).
+forecast for all accounts in free-money mode. The owner preferred A and
+liked C. The next step is [reviewing A+ over longer periods](https://github.com/Gollardo/Hermes/issues/22).
+The revised prototype keeps the daily step chart, offers month zoom and
+opens a five-day view around the low with a return to the original scale
+and date. Two months is a prototype-only preset alongside one, three
+and six months. The API and release scope remain unchanged.
 Local Chrome checks at 320, 390, 820, 1 100 and 1 440 CSS pixels covered
 selection across views, days without payments, two expenses on one day,
 the low and recovery, keyboard navigation, touch emulation and RU/EN copy.

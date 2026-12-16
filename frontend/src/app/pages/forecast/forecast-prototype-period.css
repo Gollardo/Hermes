@@ -1,0 +1,169 @@
+.durations,
+.zoom,
+.inspect,
+.inspect span {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.3rem;
+}
+.durations {
+  padding: 0.22rem;
+  border-radius: 0.7rem;
+  background: var(--surface);
+  border: 1px solid var(--line);
+}
+.durations button,
+.zoom button {
+  font-size: 0.82rem;
+  padding: 0.4rem 0.72rem;
+  border-color: transparent;
+  min-height: 2.35rem;
+  color: var(--ink-soft);
+}
+.durations button[aria-pressed='true'] {
+  color: white;
+  background: var(--accent);
+}
+.zoom {
+  gap: 0.2rem;
+}
+.zoom button {
+  text-transform: capitalize;
+  min-width: 2.9rem;
+}
+.zoom button:first-child {
+  text-transform: none;
+}
+.zoom button:hover {
+  border-color: var(--line);
+}
+.inspect {
+  justify-content: space-between;
+  padding: 0.75rem 0.85rem;
+  border-color: var(--line);
+  text-align: left;
+}
+.inspect span {
+  gap: 0.25rem 0.75rem;
+}
+.inspect b {
+  font-size: 1.02rem;
+}
+.inspect strong,
+.return {
+  font-weight: 600;
+  color: var(--accent);
+  font-size: 0.82rem;
+}
+.return {
+  align-self: flex-start;
+  min-height: 2.25rem;
+}
+.date.long {
+  grid-template-columns: 2.75rem 3.65rem minmax(0, 1fr) 2.75rem;
+  gap: 0.22rem;
+}
+.date.long select {
+  padding: 0.22rem;
+  font-size: 0.93rem;
+}
+.hit.low-mark i {
+  width: 0.8rem;
+  height: 0.8rem;
+  background: var(--accent);
+  border: 2px solid var(--surface);
+  outline: 1px solid var(--accent);
+}
+.hit.low-mark {
+  z-index: 1;
+}
+.hit i {
+  pointer-events: none;
+}
+.sequence.multi {
+  max-height: 28rem;
+  overflow-y: auto;
+  scroll-padding-block: 1rem;
+}
+@container (max-width:38rem) {
+  .durations {
+    width: 100%;
+    gap: 0;
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+  .durations button {
+    font-size: clamp(0.69rem, 3.4cqw, 0.83rem);
+    padding: 0.3rem 0;
+    min-height: 2.5rem;
+  }
+  .date.long {
+    grid-template-columns: 2.6rem 3rem minmax(0, 1fr) 2.6rem;
+  }
+  .date.long select {
+    font-size: 0.85rem;
+    padding: 0.05rem;
+  }
+  .zoom {
+    gap: 0.12rem;
+  }
+  .zoom button {
+    font-size: 0.78rem;
+    min-width: 2.5rem;
+    padding: 0.35rem 0.4rem;
+  }
+  .inspect {
+    padding: 0.55rem;
+    font-size: 0.79rem;
+    gap: 0.22rem;
+  }
+  .inspect b {
+    font-size: 0.9rem;
+  }
+}
+@container (max-width:27rem) {
+  .zoom button:first-child {
+    flex-basis: 100%;
+  }
+  .zoom button:not(:first-child) {
+    flex: 1;
+    min-width: 0;
+  }
+}
+@container (max-width:19rem) {
+  .zoom button {
+    padding: 0.3rem 0.1rem;
+    font-size: 0.71rem;
+  }
+  .date.long {
+    grid-template-columns: 2.4rem 2.6rem minmax(0, 1fr) 2.4rem;
+  }
+  .date.long select {
+    font-size: 0.78rem;
+  }
+}
+
+.zoom button[aria-pressed='true'],
+.zoom button[aria-pressed='true']:hover {
+  font-weight: 650;
+  background: var(--surface-accent);
+  border-color: var(--accent);
+  color: var(--accent-strong);
+}
+.hit.low-mark:not(.tracking) i {
+  border-radius: 2px;
+  transform: translate(-50%, 50%) rotate(45deg);
+  background: var(--accent-strong);
+  height: 0.66rem;
+  width: 0.66rem;
+}
+@container (min-width:27.01rem) and (max-width:38rem) {
+  .zoom button {
+    min-width: 0;
+    flex: 1;
+  }
+  .zoom button:first-child {
+    flex: 0 0 auto;
+  }
+}

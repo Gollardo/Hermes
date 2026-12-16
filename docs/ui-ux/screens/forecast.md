@@ -1,15 +1,50 @@
 # Forecast
 
+## Longer periods in A+ — 2026-12-16
+
+The owner prefers A's stepped chart, also likes C and often checks longer
+periods. [Open A+ at six months](http://127.0.0.1:4323/forecast?variant=A&months=6)
+on the comparison host below. This revision is a proposal for review.
+The owner has not yet approved the presets, zoom behavior or low-point drill-down.
+
+- The header changes the calculation period. The comparison supports one,
+  two, three and six months from 1 April 2026. Two months is an interpretation
+  of the owner’s request and a local slice of the quarterly example. The
+  existing forecast API still has its original horizons. All four examples
+  use the same synthetic stream up to the inclusive end date.
+- In A, the full period keeps every daily close, including a one-day low,
+  with labels thinned for the available width. A diamond marks the low.
+  Buttons below the line magnify a month. Keep the selected day when it is
+  visible, otherwise start at the earliest low within that month. Full period
+  restores the overview with the selected date. The last month includes the
+  closing boundary on the first of the following month.
+- The end balance, safe spend and minimum always describe the header period.
+  Zooming or inspecting a day leaves them intact. Choose a day and month
+  independently or move by one day. Changing months clamps the day to the
+  available dates. Shortening the forecast keeps a date that still fits,
+  otherwise it resets to the initial selection. Changing the period exits zoom.
+- Explore low opens C's five-day view at the overall low. The return button
+  or Escape restores the original day and scale, even after inspecting the
+  recovery. Choosing a date outside those five days resumes the full chart.
+  B and C remain available through the comparison bar. In longer periods B
+  lists the selected calendar month.
+
+Try zooming to June, selecting 9 June, inspecting the low, selecting the
+following payday and returning to June. Compare the three-month and six-month
+recommendations. The longer example adds a home insurance expense in August.
+This fixture covers a positive balance above the buffer. Separate trials
+remain for shortfalls, account changes, balance modes and annual aggregation.
+
 ## Chart comparison for owner review — 2026-12-16
 
 [Explore the same forecast by date, by payment and by low point](https://github.com/Gollardo/Hermes/issues/22)
 compares three hypotheses on the disposable `codex/prototype-forecast` branch.
 After installing frontend dependencies, run `npm --prefix frontend run prototype:forecast`.
 Open [the comparison](http://127.0.0.1:4323/forecast?variant=A) on that machine.
-The host provides only synthetic data. The scope is fixed to free money across
-all accounts for 1 April through 1 May 2026 inclusive. The original chart link
+The host provides only synthetic data. The initial comparison uses free money across
+all accounts for 1 April through 1 May 2026 inclusive. The one-month original chart link
 opens the existing forecast screen on the same fixture in a separate tab.
-Application navigation and scope changes are disabled in this exercise.
+Application navigation and account or balance-mode changes are disabled in this exercise.
 
 - **A, by date** (`?variant=A`). Preview a day with the pointer. Leaving the
   plot restores the selected date. Click or tap to keep a date, or jump straight
@@ -34,8 +69,8 @@ resets selection and keeps the variant.
 
 Try explaining the drop, following the balance between rent and payday,
 and reading the close on 9 April in each view. Compare the current balance,
-the chosen day's close and the amount available to spend. The owner has
-yet to select a direction. The implemented behavior below remains the baseline.
+the chosen day's close and the amount available to spend. The owner's first
+preference is recorded above. The implemented behavior below remains the baseline.
 
 ## Shareable scope — 2026-10-21
 
