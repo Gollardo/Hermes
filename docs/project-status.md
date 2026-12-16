@@ -210,14 +210,15 @@ without page overflow. A synthetic CSV exercised editable operation fields and
 an exact negative account effect without posting. No production data or service
 was changed, and private fixtures/screenshots are outside the repository.
 
-## Calendar and Forecast design review — 2026-12-15
+## Calendar and Forecast design review — 2026-12-16
 
 The owner requested a [comparison of Calendar and Forecast interactions](https://github.com/Gollardo/Hermes/issues/18).
 The [catch-up prototype](ui-ux/screens/calendar.md) compares a compact list,
-one day at a time and a separate week dialog. The owner preferred the day
-view. The next step is to [review the revised day view](https://github.com/Gollardo/Hermes/issues/19)
-with an editor for individual dates and amounts. Editing a single recurring
-plan before confirmation remains a prototype hypothesis.
+one day at a time and a separate week dialog. The owner accepted
+[revised B](https://github.com/Gollardo/Hermes/issues/19) for design, including
+the editor for one occurrence's date and planned amount. The next decision
+covers [selection boundaries, cancellation and recovery](https://github.com/Gollardo/Hermes/issues/20).
+The live application still supports a reviewed recurring amount at confirmation.
 Local Chrome checks at 320, 390, 1 100 and 1 440 CSS pixels covered selection
 across dates and variants, backing out, single and group cancellation, the
 empty state, reset and preservation of today's items, future events and rules

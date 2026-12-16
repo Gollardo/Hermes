@@ -1,6 +1,11 @@
 # Calendar and recurring operations direction
 
-## Catch-up prototype only — 2026-12-15
+## Catch-up design selected — 2026-12-16
+
+The owner accepted [revised B and its acceptance examples](https://github.com/Gollardo/Hermes/issues/19)
+for development. Show today separately, review older plans one day at a time
+and edit one dated plan in a dialog. The running application still uses the
+attention list described below. This choice does not change the month grid.
 
 The [review of overdue plans](https://github.com/Gollardo/Hermes/issues/19)
 compares three interactions above the existing month grid. On the disposable
@@ -14,8 +19,7 @@ reload restores the original week.
 
 - `/calendar?variant=A` shows a compact scrollable list. The checkbox selects
   a date and the cross at the end of a row reviews that occurrence alone.
-- `/calendar?variant=B` shows one day at a time. The owner preferred this
-  layout and asked how to reschedule or correct an amount. The revised
+- `/calendar?variant=B` shows one day at a time. The revised
   version keeps selection on the checkbox. Clicking the name or amount
   opens a separate editor. Move focuses the date with Today and Tomorrow
   shortcuts. The same editor opens from Today and actionable day details.
@@ -36,9 +40,10 @@ it from the cancellation selection. Other selections and repeats stay intact.
 
 The comparison limits group cancellation to overdue occurrences, reviews the
 selection once and applies calendar filters only to the grid. These are
-prototype assumptions. Editing the planned amount of one recurring occurrence
-before confirmation is an additional design hypothesis. The current application
-supports a reviewed amount at confirmation. The fixture has no rules that
+prototype assumptions pending the [cancellation policy decision](https://github.com/Gollardo/Hermes/issues/20).
+Editing the planned amount of one recurring occurrence before confirmation
+needs new support. The current application supports a reviewed amount at
+confirmation. The fixture has no rules that
 shift the series. Rules are read-only and there is no real posting, matching
 or persistent cancellation.
 
