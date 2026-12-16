@@ -216,8 +216,8 @@ The owner requested a [comparison of Calendar and Forecast interactions](https:/
 The [catch-up prototype](ui-ux/screens/calendar.md) compares a compact list,
 one day at a time and a separate week dialog. The owner accepted
 [revised B](https://github.com/Gollardo/Hermes/issues/19) for design, including
-the editor for one occurrence's date and planned amount. The next decision
-covers [selection boundaries, cancellation and recovery](https://github.com/Gollardo/Hermes/issues/20).
+the editor for one occurrence's date and planned amount. The separate decision
+on [selection boundaries, cancellation and recovery](https://github.com/Gollardo/Hermes/issues/20) remains open.
 The live application still supports a reviewed recurring amount at confirmation.
 Local Chrome checks at 320, 390, 1 100 and 1 440 CSS pixels covered selection
 across dates and variants, backing out, single and group cancellation, the
@@ -227,7 +227,7 @@ rescheduling, opening from the grid and simulated confirmation.
 The demo has no live backend. Real devices and production are untested.
 
 The [directory comparison](https://github.com/Gollardo/Hermes/issues/21)
-is available for review on `codex/prototype-calendar-rules` with
+is available on `codex/prototype-calendar-rules` with
 `npm --prefix frontend run prototype:rules`. It compares compact rows,
 frequency groups and source accounts with the same 40 synthetic rules.
 Rule changes are simulated in memory and leave the sample grid alone.
@@ -239,10 +239,11 @@ An English mobile run covered creation, reopening a three-decimal amount
 after display rounding and restoring the original fixture on reload.
 Frontend type checking, lint, catalog checks, formatting and both build
 configurations passed with CSS size warnings in the optimized build.
-The owner preferred A's simplicity and liked the frequency grouping in B.
-[A+](ui-ux/screens/calendar.md) now offers optional frequency groups above
-the compact list. The proposal keeps search and status when toggled and
-restores the original list page. The directory decision is still open.
+The owner accepted [A+](ui-ux/screens/calendar.md) for future implementation.
+The compact list opens first. Optional frequency groups keep search and
+status when toggled and restore the original list page when turned off.
+Local Chrome checks also covered group counts, page restoration,
+editing a subscription, an empty search and re-enabling a disabled rule.
 The forecast chart remains a separate review. Release milestones are unchanged.
 
 ## Statement review by day — 2026-12-14

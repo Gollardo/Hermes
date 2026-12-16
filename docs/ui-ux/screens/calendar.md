@@ -1,9 +1,10 @@
 # Calendar and recurring operations direction
 
-## Rule directory comparison — 2026-12-16
+## Rule directory design selected — 2026-12-16
 
-[Find and edit recurring expenses below the calendar](https://github.com/Gollardo/Hermes/issues/21)
-is open for owner review. On the disposable `codex/prototype-calendar-rules`
+The owner accepted [A+ for the directory](https://github.com/Gollardo/Hermes/issues/21#issuecomment-7777864123).
+Start with the compact list and offer optional frequency groups. This is a
+design decision for future implementation. On the disposable `codex/prototype-calendar-rules`
 branch, run `npm --prefix frontend run prototype:rules` after installing frontend
 dependencies. The isolated host opens at the directory. Scroll up to see the
 accepted catch-up view and the same month grid in all three variants.
@@ -15,8 +16,7 @@ accepted catch-up view and the same month grid in all three variants.
 - `/calendar?variant=C` starts with source accounts. Choose one to browse its
   rules alongside the other accounts on wide screens or below them on phones.
 
-The owner liked A's compact presentation and B's frequency groups. The
-combined proposal is still under review. Open
+The selected design combines A's compact presentation with B's frequency groups. Open
 `/calendar?variant=A&group=frequency` or switch on **By frequency** next
 to search in A. A+ places group names and matching counts above the same
 six rows. Monthly opens first when available. Choose a different frequency
@@ -32,7 +32,7 @@ subscriptions, edit one and compare the same results with grouping off.
 Use the bottom arrows or Left and Right outside inputs and dialogs. All
 variants share the search, selected status, and simulated edits. Counts beside
 each status reflect the search. An enabled rule whose inclusive end date is
-past appears under Ended. Disabled rules stay under Disabled. These are proposed
+past appears under Ended. Disabled rules stay under Disabled. These are
 display groups. The rule's enabled flag remains independent of its end date.
 One-off plans stay in the calendar.
 
