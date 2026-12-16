@@ -609,11 +609,6 @@ def validate_document(data: BackupData) -> None:
             )
             or (
                 occurrence.source_kind == OccurrenceSourceKind.RECURRING
-                and occurrence.status == OccurrenceStatus.PENDING
-                and occurrence.manually_modified
-            )
-            or (
-                occurrence.source_kind == OccurrenceSourceKind.RECURRING
                 and occurrence.preserve_from_series_shift
                 and (
                     occurrence.status != OccurrenceStatus.CANCELLED or occurrence.manually_modified

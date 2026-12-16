@@ -86,7 +86,7 @@ unbounded rule itself continues beyond that stored one-year window.
 ## Rule editing policy
 
 An occurrence is protected from implicit rule updates after confirmation or any
-manual postponement/cancellation. Other generated occurrences are synchronized:
+manual amount correction, postponement or cancellation. Other generated occurrences are synchronized:
 
 - matching dates receive the current rule snapshot;
 - dates no longer produced are automatically cancelled;
@@ -147,12 +147,36 @@ the exact decision the owner made.
 - A concurrent rule edit either precedes confirmation and invalidates its stale
   optimistic version, or follows it and preserves the confirmed snapshot.
 
+## Reviewing open occurrences
+
+The versioned postpone command accepts an optional positive exact amount. An
+amount-only correction keeps the current due date and status. A pending
+recurring occurrence then carries a manual exception, protected from later
+materialization, rule edits and series shifts. A date change and an amount
+correction commit together. Only an actual date change can propagate a shift.
+A one-off retains its independent date identity. Neither edit posts money.
+
+Migration `0020_pending_amount` removes the obsolete pending-automatic check.
+Backup validation accepts the same exception without changing the wire shape.
+The downgrade refuses to discard existing pending recurring overrides. Resolve
+the incompatibility explicitly before moving to a previous schema.
+
+`POST /api/v1/scheduling/occurrences/cancel-overdue` accepts one through 5,000
+unique reviewed IDs with their versions. This implementation limit bounds a
+single write. It is independent of a day or page size. The transaction checks
+every locked row against the application date and the actionable statuses.
+Missing, busy, stale or ineligible rows reject the entire selection with a
+conflict. A successful request returns 204. The normal manual cancellation
+transition preserves other occurrences, rules, balances and posted operations.
+Single cancellations outside the backlog retain their existing command.
+
 ## Calendar read policy
 
 - The monthly grid loads every API page in its bounded 42-day range, so a large
   number of rules cannot silently hide calendar events.
-- The action list intentionally shows the first 12 pending/postponed events and
-  displays both the visible and complete filtered counts.
+- Attention loads all pages of pending and postponed occurrences due through
+  today, independently of grid filters. Today has its own section. Earlier
+  dates form a day selector with one visible group of occurrences at a time.
 - A confirmed occurrence links to its exact actual operation; its stored
   schedule snapshot is not relabelled as the current financial fact.
 

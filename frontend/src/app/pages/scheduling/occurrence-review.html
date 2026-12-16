@@ -1,0 +1,436 @@
+@if (notice(); as message) {
+  <p class="result" role="status">{{ message }}</p>
+}
+@if (todayIso() && (!loading() || items().length)) {
+  <div class="arrangement">
+    <section class="panel today">
+      <div class="heading">
+        <h2>{{ t('review.today') }}</h2>
+        <span class="date">{{ todayIso() | textDate }}</span>
+      </div>
+      <div class="today-list">
+        @for (item of today(); track item.id) {
+          <button
+            type="button"
+            class="due"
+            (click)="edit(item)"
+            [attr.aria-label]="t('review.edit', { name: title(item) })"
+          >
+            <span class="icon">
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <rect x="3" y="5" width="18" height="16" rx="3" />
+                <path d="M7 3v4m10-4v4M3 10h18" />
+              </svg>
+            </span>
+            <span class="copy"
+              ><strong>{{ title(item) }}</strong
+              ><small
+                >{{ account(item) }}
+                @if (item.source_kind === 'one_off') {
+                  · {{ t('scheduling.oneOff') }}
+                }
+                @if (item.status === 'postponed') {
+                  · {{ t('review.moved', { date: date(item.scheduled_on) }) }}
+                }
+              </small></span
+            >
+            <strong class="money"
+              >{{ item.type === 'expense' ? '−' : item.type === 'income' ? '+' : ''
+              }}{{ item.amount | money }} {{ currency() }}</strong
+            >
+            <span class="edit-note">{{ t('accounts.edit') }}</span>
+          </button>
+        } @empty {
+          <p class="meta">{{ t('review.noToday') }}</p>
+        }
+      </div>
+    </section>
+    <section class="panel backlog" [class.short]="collapsed() || !past().length">
+      <div class="heading" id="catchup-result" tabindex="-1">
+        <div>
+          <div class="title">
+            <h2>{{ t(past().length ? 'review.past' : 'review.empty') }}</h2>
+            @if (past().length) {
+              <span class="number">{{ past().length }}</span>
+            }
+          </div>
+          <p class="meta" role="status">
+            @if (past().length) {
+              {{ range() }}
+            }
+            @if (collapsed() && picked().length) {
+              · {{ t('review.selected', { n: picked().length }) }}
+            }
+          </p>
+        </div>
+        @if (past().length) {
+          <button
+            type="button"
+            class="quiet"
+            [attr.aria-expanded]="!collapsed()"
+            (click)="collapsed.set(!collapsed())"
+          >
+            {{ t(collapsed() ? 'review.expand' : 'review.fold') }}
+            <svg viewBox="0 0 20 20" [class.up]="!collapsed()" aria-hidden="true">
+              <path d="m5 7 5 5 5-5" />
+            </svg>
+          </button>
+        }
+      </div>
+
+      @if (past().length && !collapsed()) {
+        @if (day(); as current) {
+          <div class="days" [style.--days]="days().length">
+            @for (d of days(); track d.iso) {
+              <button
+                type="button"
+                [attr.aria-label]="
+                  date(d.iso) +
+                  ' · ' +
+                  t('review.ratio', { n: count(d.rows), total: d.rows.length })
+                "
+                [attr.aria-pressed]="current.iso === d.iso"
+                (click)="focusDate.set(d.iso)"
+              >
+                <small>{{ date(d.iso, 'weekday') }}</small>
+                <strong
+                  >{{ d.iso.slice(-2) }}
+                  @if (days().length > 7) {
+                    .{{ d.iso.slice(5, 7) }}
+                  }
+                </strong>
+                <span class="dots" aria-hidden="true">
+                  @for (item of d.rows.slice(0, 4); track item.id) {
+                    <i [class.marked]="chosen(item)"></i>
+                  }
+                </span>
+              </button>
+            }
+          </div>
+          <ng-container
+            *ngTemplateOutlet="
+              bulk;
+              context: {
+                $implicit: current.rows,
+                text: t('review.pickDay', { date: date(current.iso) }),
+              }
+            "
+          />
+          @for (item of current.rows; track item.id) {
+            <ng-container *ngTemplateOutlet="row; context: { $implicit: item }" />
+          }
+          <ng-container *ngTemplateOutlet="actions" />
+        }
+      }
+    </section>
+  </div>
+}
+<ng-template #bulk let-rows let-text="text">
+  <div class="bulk">
+    <label>
+      <input
+        type="checkbox"
+        [checked]="count(rows) === rows.length"
+        [indeterminate]="count(rows) > 0 && count(rows) < rows.length"
+        (change)="toggle(rows)"
+      />
+      <span>{{ text }}</span>
+    </label>
+    <span>{{ count(rows) }} / {{ rows.length }}</span>
+  </div>
+</ng-template>
+<ng-template #row let-item>
+  <div class="entry editable" [class.chosen]="chosen(item)">
+    <label class="choose">
+      <input
+        type="checkbox"
+        [attr.aria-label]="t('review.select', { name: title(item), date: date(item.due_on) })"
+        [checked]="chosen(item)"
+        (change)="toggle([item])"
+      />
+    </label>
+    <button
+      class="edit-row"
+      type="button"
+      (click)="edit(item)"
+      [attr.aria-label]="t('review.edit', { name: title(item) })"
+    >
+      <span class="copy">
+        <strong>{{ title(item) }}</strong>
+        <small
+          >{{ account(item)
+          }}{{
+            item.status === 'postponed'
+              ? ' · ' + t('review.moved', { date: date(item.scheduled_on) })
+              : item.source_kind === 'one_off'
+                ? ' · ' + t('scheduling.oneOff')
+                : ''
+          }}</small
+        >
+      </span>
+      <span class="edit-amount">
+        <strong class="money"
+          >{{ item.type === 'expense' ? '−' : item.type === 'income' ? '+' : ''
+          }}{{ item.amount | money }} {{ currency() }}</strong
+        >
+        <span class="edit-note">{{ t('review.editHint') }}</span>
+      </span>
+    </button>
+    <button type="button" class="secondary move" (click)="edit(item, true)">
+      {{ t('scheduling.postpone') }}
+    </button>
+    <button
+      class="quick"
+      type="button"
+      (click)="inspect([item])"
+      [title]="t('review.single', { name: title(item), date: date(item.due_on) })"
+      [attr.aria-label]="t('review.single', { name: title(item), date: date(item.due_on) })"
+    >
+      <svg viewBox="0 0 24 24" aria-hidden="true">
+        <circle cx="12" cy="12" r="9" />
+        <path d="m9 9 6 6m-6 0 6-6" />
+      </svg>
+    </button>
+  </div>
+</ng-template>
+<ng-template #actions>
+  @if (picked().length > 5000) {
+    <small role="alert">{{ t('review.limit') }}</small>
+  }
+  <div class="decision">
+    <div class="selection">
+      <strong aria-live="polite">{{ t('review.selected', { n: picked().length }) }}</strong>
+      <button type="button" class="quiet" [disabled]="!picked().length" (click)="clear()">
+        {{ t('review.clear') }}
+      </button>
+    </div>
+    <button
+      type="button"
+      class="inspect"
+      (click)="inspect(picked())"
+      [disabled]="!picked().length || picked().length > 5000 || loading()"
+    >
+      {{ t('review.inspect') }}
+    </button>
+  </div>
+</ng-template>
+
+@if (review().length) {
+  <div class="modal-backdrop">
+    <section
+      class="modal-card"
+      appModalFocus
+      (modalEscape)="back()"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="modal-heading"
+      tabindex="-1"
+    >
+      <div class="modal-header">
+        <div>
+          <p class="section-label">{{ t('review.check') }}</p>
+          <h2 id="modal-heading" aria-live="polite">
+            {{ t('review.review', { n: review().length }) }}
+          </h2>
+        </div>
+        <button
+          type="button"
+          class="modal-close"
+          [attr.aria-label]="t('accounts.close')"
+          (click)="back()"
+        >
+          ×
+        </button>
+      </div>
+      <p class="helper">{{ t('review.consequence') }}</p>
+      <div class="summary" tabindex="0" role="group" [attr.aria-label]="t('review.check')">
+        @for (item of review(); track item.id) {
+          <div class="check-row">
+            <time>{{ item.due_on | textDate }}</time>
+            <span class="copy"
+              ><strong>{{ title(item) }}</strong
+              ><small>{{ account(item) }}</small></span
+            >
+            <strong class="money"
+              >{{ item.type === 'expense' ? '−' : item.type === 'income' ? '+' : ''
+              }}{{ item.amount | money }} {{ currency() }}</strong
+            >
+          </div>
+        }
+      </div>
+      @if (error(); as message) {
+        <p class="form-error" role="alert">{{ message }}</p>
+      }
+      <div class="final">
+        <button type="button" class="secondary" data-modal-initial-focus (click)="back()">
+          {{ t('review.back') }}
+        </button>
+        <button type="button" class="apply" [disabled]="busy() || loading()" (click)="apply()">
+          {{ t('review.apply', { n: review().length }) }}
+        </button>
+      </div>
+    </section>
+  </div>
+}
+@if (editor(); as item) {
+  <div class="modal-backdrop">
+    <section
+      class="modal-card editor"
+      appModalFocus
+      (modalEscape)="back()"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="edit-name"
+      tabindex="-1"
+    >
+      <div class="modal-header">
+        <div>
+          <p class="section-label">{{ account(item) }}</p>
+          <h2 id="edit-name">{{ title(item) }}</h2>
+          <p class="meta">
+            {{ t('review.original') }} · {{ item.due_on | textDate }} · {{ item.amount | money }}
+            {{ currency() }}
+          </p>
+        </div>
+        <button
+          type="button"
+          class="modal-close"
+          [attr.aria-label]="t('accounts.close')"
+          (click)="back()"
+        >
+          ×
+        </button>
+      </div>
+      <div class="mode">
+        <button
+          type="button"
+          [attr.aria-pressed]="!paid()"
+          (click)="paid.set(false); attempted.set(false)"
+        >
+          {{ t('review.planMode') }}
+        </button>
+        <button
+          type="button"
+          [attr.aria-pressed]="paid()"
+          (click)="paid.set(true); attempted.set(false)"
+        >
+          {{ t('review.factMode') }}
+        </button>
+      </div>
+      <label class="field" for="plan-amount"
+        >{{ t(paid() ? 'review.factAmount' : 'review.planAmount', { currency: currency() }) }}
+        <input
+          id="plan-amount"
+          (focus)="$any($event.target).select()"
+          type="text"
+          inputmode="decimal"
+          appDecimalInput="expression"
+          [formControl]="amount"
+          [attr.aria-invalid]="attempted() && !validAmount()"
+        />
+      </label>
+      @if (attempted() && !validAmount()) {
+        <p role="alert" class="field-error">{{ t('scheduling.enterAPositiveAmountWithUpTo') }}</p>
+      }
+      @if (paid()) {
+        <label class="field" for="plan-date"
+          >{{ t('operations.postingDate') }}
+          <input
+            id="plan-date"
+            type="date"
+            [max]="todayIso()"
+            [value]="factDate()"
+            (input)="factDate.set($any($event.target).value)"
+          />
+        </label>
+        @if (attempted() && (!factDate() || factDate() > todayIso())) {
+          <p class="field-error" role="alert">{{ t('operations.validFactDate') }}</p>
+        }
+        <p class="helper important">
+          {{ t('review.duplicate') }}
+          @if (item.allocate_to_funds) {
+            <strong>{{ t('scheduling.afterTheTransferTheAmountIsAllocated') }}</strong>
+          }
+        </p>
+      } @else {
+        <label class="field" for="plan-date"
+          >{{ t('review.planDate') }}
+          <input
+            id="plan-date"
+            type="date"
+            [value]="due()"
+            (input)="due.set($any($event.target).value)"
+          />
+        </label>
+        @if (attempted() && !due()) {
+          <p class="field-error" role="alert">{{ t('review.missingDate') }}</p>
+        }
+        <div class="dates">
+          <button
+            type="button"
+            [attr.aria-pressed]="due() === todayIso()"
+            (click)="due.set(todayIso())"
+          >
+            {{ t('review.today') }}
+          </button>
+          <button
+            type="button"
+            [attr.aria-pressed]="due() === nextDate()"
+            (click)="due.set(nextDate())"
+          >
+            {{ t('review.tomorrow') }}
+          </button>
+        </div>
+        <p class="helper">{{ shiftHint(item) || t('review.planHint') }}</p>
+      }
+      <div class="extra">
+        <button class="quiet" type="button" [disabled]="busy()" (click)="details.emit(item)">
+          {{ t('review.more') }}
+        </button>
+        <button class="quiet" type="button" [disabled]="busy()" (click)="inspect([item])">
+          {{ t('review.cancel') }}
+        </button>
+      </div>
+      @if (chosen(item)) {
+        <small>{{ t('review.dropSelection') }}</small>
+      }
+      @if (error(); as message) {
+        <p class="form-error" role="alert">{{ message }}</p>
+      }
+      <div class="final">
+        <button type="button" class="secondary" data-modal-initial-focus (click)="back()">
+          {{ t('review.back') }}
+        </button>
+        <button
+          type="button"
+          class="save-edit"
+          [disabled]="
+            busy() ||
+            loading() ||
+            (paid() && (!factDate() || factDate() > todayIso())) ||
+            (!paid() && due() === item.due_on && sameAmount(item))
+          "
+          (click)="save(item)"
+        >
+          {{
+            t(
+              paid()
+                ? item.type === 'transfer'
+                  ? item.allocate_to_funds
+                    ? 'funds.transferAndAllocate'
+                    : 'scheduling.confirm'
+                  : item.type === 'income'
+                    ? 'review.addIncome'
+                    : 'review.addExpense'
+                : due() !== item.due_on
+                  ? shiftHint(item)
+                    ? 'scheduling.shiftSeries'
+                    : 'scheduling.postpone'
+                  : 'review.savePlan'
+            )
+          }}
+        </button>
+      </div>
+    </section>
+  </div>
+}

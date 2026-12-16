@@ -163,10 +163,6 @@ class ExpectedOccurrence(Base):
             name="ck_expected_occurrences_postponed_manual",
         ),
         CheckConstraint(
-            "source_kind = 'one_off' OR NOT (status = 'pending' AND manually_modified)",
-            name="ck_expected_occurrences_pending_automatic",
-        ),
-        CheckConstraint(
             "source_kind = 'one_off' OR status IN ('postponed', 'confirmed') "
             "OR due_on = scheduled_on + series_shift_days",
             name="ck_expected_occurrences_due_date",

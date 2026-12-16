@@ -1,0 +1,261 @@
+<section class="panel book" aria-labelledby="directory-title">
+  <header>
+    <h2 id="directory-title">
+      {{ t('ruleList.title') }} <small>{{ rules().length }}</small>
+    </h2>
+    <button type="button" (click)="createRule.emit()">
+      <span aria-hidden="true">＋</span> {{ t('scheduling.addRule') }}
+    </button>
+  </header>
+  <div class="toolbar compact">
+    <div class="tabs" role="group" [attr.aria-label]="t('ruleList.status')">
+      @for (b of buckets(); track b.id) {
+        <button type="button" [attr.aria-pressed]="status() === b.id" (click)="choose(b.id)">
+          {{ b.label }} <span>{{ b.items.length }}</span>
+        </button>
+      }
+    </div>
+    <button
+      type="button"
+      class="secondary frequency-switch"
+      [attr.aria-pressed]="byFrequency()"
+      (click)="toggleFrequency()"
+    >
+      <svg viewBox="0 0 20 20" aria-hidden="true">
+        @if (byFrequency()) {
+          <path d="m3 10 5 5 9-10" />
+        } @else {
+          <path d="M3 4h14M7 8h10M3 12h14M7 16h10" />
+        }
+      </svg>
+      {{ t('ruleList.byFrequency') }}
+    </button>
+    <div class="search">
+      <svg viewBox="0 0 24 24" aria-hidden="true">
+        <circle cx="10" cy="10" r="7" />
+        <path d="m15 15 6 6" />
+      </svg>
+      <input
+        type="search"
+        [value]="query()"
+        [attr.aria-label]="t('ruleList.find')"
+        [placeholder]="t('ruleList.shortSearch')"
+        (input)="search($any($event.target).value)"
+      />
+    </div>
+  </div>
+  @if (byFrequency() && groups().length) {
+    <div class="frequencies" role="group" [attr.aria-label]="t('scheduling.frequency')">
+      @for (g of groups(); track g.id) {
+        <button
+          type="button"
+          [attr.aria-pressed]="activeGroup()?.id === g.id"
+          (click)="selectFrequency(g.id)"
+        >
+          {{ g.name }} <span>{{ g.items.length }}</span>
+        </button>
+      }
+    </div>
+  }
+  @if (updated(); as r) {
+    <div role="status" tabindex="-1" class="notice">
+      <div>
+        {{ t('ruleList.saved') }} · <strong>{{ r.title }}</strong> · {{ r.amount | money }}
+        {{ currency() }} ·
+        {{
+          t(
+            !r.active
+              ? 'scheduling.disabled'
+              : state(r) === 'ended'
+                ? 'ruleList.expired'
+                : 'scheduling.active'
+          )
+        }}
+      </div>
+      <button type="button" class="link" (click)="reveal(r)">{{ t('ruleList.show') }}</button>
+      <button
+        class="modal-close"
+        type="button"
+        [attr.aria-label]="t('accounts.close')"
+        (click)="notice.set(null)"
+      >
+        ×
+      </button>
+    </div>
+  }
+  @if (status() === 'ended') {
+    <p class="context">{{ t('ruleList.endedHint') }}</p>
+  }
+  @if (status() === 'off') {
+    <p class="context">{{ t('ruleList.offHint') }}</p>
+  }
+  @if (!visible().length) {
+    <div class="empty" role="status">
+      {{ t(query().trim() ? 'ruleList.noMatch' : 'ruleList.empty') }}
+      @if (query().trim()) {
+        <button type="button" class="link" (click)="search('')">{{ t('ruleList.clear') }}</button>
+      }
+    </div>
+  } @else {
+    <ng-container *ngTemplateOutlet="list" />
+  }
+</section>
+
+<ng-template #list>
+  <ul class="rows">
+    @for (r of rows(); track r.id) {
+      <li class="rule-row" [attr.data-rule]="r.id">
+        <div class="identity">
+          <strong>{{ r.title }}</strong>
+          <small
+            >{{ r.kind }} · {{ r.account_name }}
+            @if (r.destination_account_name) {
+              → {{ r.destination_account_name }}
+            }
+          </small>
+          @if (!r.active && r.overdueDates.length) {
+            <small class="warn">{{
+              t('ruleList.unresolved', { date: r.overdueDates[0] | textDate })
+            }}</small>
+          }
+          @if (r.allocate_to_funds) {
+            <small>{{ t('scheduling.afterTheTransferTheAmountIsAllocated0589') }}</small>
+          }
+        </div>
+        <div class="schedule">
+          <span
+            >{{ r.cadence }}
+            @if (day(r)) {
+              · {{ day(r) }}
+            }
+          </span>
+          @if (r.end_on) {
+            <small>{{ t('ruleList.until', { date: r.end_on | textDate }) }}</small>
+          }
+          @if (r.offset || r.shift_future_on_postpone) {
+            <small>{{
+              r.offset ? t('ruleList.shift', { offset: r.offset }) : t('ruleList.shiftOn')
+            }}</small>
+          }
+        </div>
+        <strong class="money"
+          >{{ r.type === 'expense' ? '−' : r.type === 'income' ? '+' : '' }}{{ r.amount | money }}
+          {{ currency() }}</strong
+        >
+        <div class="actions">
+          <button
+            type="button"
+            class="link edit"
+            [disabled]="saving()"
+            [attr.aria-label]="t('accounts.edit') + ' · ' + r.title + ' · ' + r.account_name"
+            (click)="editRule.emit(r)"
+          >
+            {{ t('accounts.edit') }}
+          </button>
+          <button
+            type="button"
+            class="link toggle"
+            [disabled]="saving()"
+            [attr.aria-label]="
+              t(r.active ? 'scheduling.disable' : 'scheduling.enable') +
+              ' · ' +
+              r.title +
+              ' · ' +
+              r.account_name
+            "
+            (click)="reviewing.set(r)"
+          >
+            {{ t(r.active ? 'scheduling.disable' : 'scheduling.enable') }}
+          </button>
+        </div>
+      </li>
+    }
+  </ul>
+  @if (source().length > pageSize) {
+    <div class="pager">
+      <span aria-live="polite">{{
+        t('ruleList.range', {
+          first: start() + 1,
+          last: start() + rows().length,
+          total: source().length,
+        })
+      }}</span>
+      <button
+        type="button"
+        class="secondary"
+        (click)="turn(-1)"
+        [disabled]="!page()"
+        [attr.aria-label]="t('ruleList.prev')"
+      >
+        ←
+      </button>
+      <button
+        type="button"
+        class="secondary"
+        (click)="turn(1)"
+        [disabled]="start() + rows().length === source().length"
+        [attr.aria-label]="t('ruleList.next')"
+      >
+        →
+      </button>
+    </div>
+  }
+</ng-template>
+@if (reviewing(); as r) {
+  <div class="modal-backdrop">
+    <section
+      class="modal-card"
+      appModalFocus
+      (modalEscape)="reviewing.set(null)"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="toggle-title"
+      tabindex="-1"
+    >
+      <div class="modal-header">
+        <h2 id="toggle-title">
+          {{ t(r.active ? 'ruleList.stop' : 'ruleList.restart', { name: r.title }) }}
+        </h2>
+        <button
+          type="button"
+          class="modal-close"
+          (click)="reviewing.set(null)"
+          [attr.aria-label]="t('accounts.close')"
+        >
+          ×
+        </button>
+      </div>
+      <p>
+        <strong>{{ r.account_name }} · {{ r.amount | money }} {{ currency() }}</strong> ·
+        {{ r.cadence }}
+      </p>
+      <p>
+        {{
+          t(
+            r.active
+              ? 'ruleList.disableHint'
+              : r.end_on && r.end_on < today()
+                ? 'ruleList.endedHint'
+                : 'ruleList.enableHint'
+          )
+        }}
+      </p>
+      @if (r.overdueDates.length) {
+        <p>{{ t('ruleList.keep', { date: r.overdueDates[0] | textDate }) }}</p>
+      }
+      <div class="dialog-actions">
+        <button
+          type="button"
+          class="secondary"
+          data-modal-initial-focus
+          (click)="reviewing.set(null)"
+        >
+          {{ t('review.back') }}
+        </button>
+        <button type="button" [class.danger]="r.active" (click)="apply(r)">
+          {{ t(r.active ? 'scheduling.disable' : 'scheduling.enable') }}
+        </button>
+      </div>
+    </section>
+  </div>
+}

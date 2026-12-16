@@ -345,6 +345,63 @@ describe('ForecastPage', () => {
     });
   });
 
+  it('keeps daily steps and full-period totals while zooming and returning from a low', () => {
+    flushInitial();
+    const long = {
+      ...FORECAST,
+      horizon: 'two_months',
+      points: [
+        FORECAST.points[0],
+        FORECAST.points[1],
+        { ...FORECAST.points[2], on: '2026-09-01', period_from: '2026-09-01' },
+        FORECAST.points[2],
+      ],
+    };
+    http.expectOne('/api/v1/forecast?horizon=month&balance_mode=free').flush(long);
+    fixture.detectChanges();
+    const root = fixture.nativeElement as HTMLElement;
+    const totals = root.querySelector('.safe-spend-summary')!.textContent;
+    const lines = root.querySelectorAll('.forecast-segment');
+    expect(lines.length).toBeGreaterThan(0);
+    for (const line of lines) {
+      expect(
+        line.getAttribute('x1') === line.getAttribute('x2') ||
+          line.getAttribute('y1') === line.getAttribute('y2'),
+      ).toBe(true);
+    }
+    function click(selector: string) {
+      root.querySelector<HTMLButtonElement>(selector)!.click();
+      fixture.detectChanges();
+    }
+    click('.zoom button:last-child');
+    expect(root.querySelectorAll('.chart-point')).toHaveLength(2);
+    expect(root.querySelector('.actual-start-marker')).toBeNull();
+    click('.day-nav button:last-child');
+    expect(root.querySelector<HTMLSelectElement>('.day-nav select')!.value).toBe('3');
+    click('.minimum-link');
+    expect(root.querySelector('.day-detail')!.textContent).toContain('Аренда');
+    click('.day-links .back');
+    expect(root.querySelector<HTMLSelectElement>('.day-nav select')!.value).toBe('3');
+    expect(root.querySelector('.safe-spend-summary')!.textContent).toBe(totals);
+    click('.zoom button:first-child');
+    expect(root.querySelectorAll('.chart-point')).toHaveLength(4);
+  });
+
+  it('previews a quiet day then restores the pinned selection on pointer exit', () => {
+    flushInitial();
+    http.expectOne('/api/v1/forecast?horizon=month&balance_mode=free').flush(FORECAST);
+    fixture.detectChanges();
+    const quiet = fixture.nativeElement.querySelector('.chart-point');
+    const detail = fixture.nativeElement.querySelector('.day-detail');
+    quiet.dispatchEvent(new Event('mouseenter'));
+    fixture.detectChanges();
+    expect(detail.textContent).toContain('100,00');
+    expect(detail.textContent).not.toContain('Аренда');
+    quiet.dispatchEvent(new Event('mouseleave'));
+    fixture.detectChanges();
+    expect(detail.textContent).toContain('Аренда');
+  });
+
   it('shows exact tooltip data and selects a timeline event', () => {
     flushInitial();
     http.expectOne('/api/v1/forecast?horizon=month&balance_mode=free').flush(FORECAST);

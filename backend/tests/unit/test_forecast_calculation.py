@@ -59,6 +59,7 @@ def event(
 def test_horizons_are_calendar_bounded() -> None:
     assert horizon_end(TODAY, ForecastHorizon.TWO_WEEKS) == date(2026, 8, 26)
     assert horizon_end(date(2026, 1, 31), ForecastHorizon.MONTH) == date(2026, 2, 28)
+    assert horizon_end(date(2027, 12, 31), ForecastHorizon.TWO_MONTHS) == date(2028, 2, 29)
     assert horizon_end(TODAY, ForecastHorizon.QUARTER) == date(2026, 11, 12)
     assert horizon_end(TODAY, ForecastHorizon.HALF_YEAR) == date(2027, 2, 12)
     assert horizon_end(TODAY, ForecastHorizon.YEAR) == date(2027, 8, 12)

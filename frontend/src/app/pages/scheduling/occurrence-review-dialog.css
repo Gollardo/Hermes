@@ -1,0 +1,96 @@
+.modal-backdrop {
+  padding: 0.65rem;
+  align-items: center;
+}
+.modal-card {
+  max-width: 33rem;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  padding: 1.4rem;
+}
+.modal-header {
+  align-items: center;
+  padding-bottom: 0.95rem;
+}
+.modal-header h2 {
+  font-size: 1.42rem;
+}
+.modal-close {
+  font-size: 1.24rem;
+  padding: 0;
+}
+.helper {
+  font-size: 0.86rem;
+  color: var(--ink-soft);
+  padding: 0.8rem 0;
+}
+.summary {
+  overflow: auto;
+  overscroll-behavior: contain;
+  min-height: 0;
+}
+.summary {
+  max-height: 50dvh;
+}
+.check-row,
+.final {
+  display: flex;
+  align-items: center;
+  gap: 0.8rem;
+  font-size: 0.86rem;
+}
+.check-row {
+  border-top: 1px solid var(--line);
+  padding: 0.62rem 0;
+}
+.final {
+  justify-content: flex-end;
+  border-top: 1px solid var(--line);
+  padding-top: 1rem;
+}
+.apply {
+  background: var(--danger);
+  border-color: var(--danger);
+}
+.apply:hover {
+  background: #7b2924;
+}
+@media (max-width: 38rem) {
+  .modal-card {
+    padding: 1rem;
+  }
+  .modal-header h2 {
+    font-size: 1.12rem;
+  }
+  .check-row {
+    gap: 0.5rem;
+    font-size: 0.79rem;
+  }
+  .check-row time {
+    min-width: 3.15rem;
+    font-size: 0.74rem;
+  }
+  .final {
+    gap: 0.4rem;
+    justify-content: space-between;
+  }
+}
+@media (max-height: 32rem) {
+  .modal-card {
+    overflow-y: auto;
+  }
+  .summary {
+    min-height: 14rem;
+  }
+  .helper {
+    padding: 0.35rem 0;
+  }
+}
+
+.extra {
+  display: flex;
+  justify-content: space-between;
+  gap: 0.4rem;
+  flex-wrap: wrap;
+}

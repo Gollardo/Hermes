@@ -1,5 +1,29 @@
 # Calendar and recurring operations direction
 
+## Daily review and rule directory — 2026-12-16
+
+The selected daily review keeps today above a collapsible overdue section.
+The date strip shows selection progress. Checkboxes select a row or the
+current day. Switching dates and closing a review preserve the selection.
+The row shortcut reviews only that row. A single cancellation review lists
+dates, titles, account directions and amounts. Its final button applies the
+explicit set once. Conflicts invalidate stale choices and refresh the list.
+There is no automatic matching of previously imported transactions.
+
+The name or amount opens an isolated plan editor. Move focuses its date.
+Today, tomorrow and a specific date are available. Changing an occurrence
+removes it from the cancellation selection. Posting is a separate mode with
+a nonfuture fact date, duplicate warning and the transfer allocation warning
+where applicable. Only month-grid content follows the grid filters.
+
+The directory below the unchanged month grid starts with active rules and
+six rows per page. Disabled rules have their own section. Active rules past
+their inclusive end date are in Ended. Search updates the three counts.
+Optional frequency grouping starts with monthly rules when available and
+preserves search, section and the flat page when toggled. Status changes
+require a separate explanation of the consequences. One-off plans stay in
+the calendar.
+
 ## Day dialog boundary — 2026-10-21
 
 The selected-day dialog is an isolated presentational component. Scheduling retains occurrence
@@ -70,10 +94,9 @@ summaries wrap and cells can grow vertically without clipping significant digits
 - A date with events and its daily amount open the complete day list. The list
   retains every occurrence title, type, status and amount; color and
   strike-through remain supplementary signals there.
-- Opening an actionable recurring occurrence starts a reviewed confirmation in
-  the established operation composer instead of editing its rule. The composer
-  allows the selected occurrence's operation fields to change, states both the
-  plan date and editable actual fact date, and keeps rule editing separate.
+- The day dialog opens the same occurrence editor for actionable items.
+  All fields opens the existing operation composer with the appropriate
+  one-off or recurring occurrence identifier.
 - A daily amount is a restrained bordered control, not an occurrence card.
   Negative daily amounts use the existing soft risk surface with a textual
   minus sign; a day with overdue occurrences also states their count in text
@@ -85,12 +108,8 @@ summaries wrap and cells can grow vertically without clipping significant digits
 - An automatically cancelled dated exception protected during a series shift
   remains cancelled and carries a visible preservation explanation; it is not
   presented as an occurrence that received the new offset.
-- An actionable occurrence presents its formatted template amount first. Its
-  confirmation amount becomes editable through an explicit secondary action so
-  an approximate amount can still be corrected without editing the rule.
-- Actionable occurrences are grouped by due date. Each date is stated once,
-  while type and status remain visible on every occurrence. Amount correction,
-  confirmation and secondary actions form one compact decision area.
+- The editor keeps the original plan amount and date visible while either
+  the plan or the posted amount is being corrected.
 - A fund-allocating transfer names that side effect beside the action and uses
   an explicit transfer-and-allocate action.
 - Disabling a rule explains that untouched future occurrences are cancelled;

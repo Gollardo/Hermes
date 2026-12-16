@@ -161,6 +161,8 @@ def horizon_end(today: date, horizon: ForecastHorizon) -> date:
         return today + timedelta(days=14)
     if horizon == ForecastHorizon.MONTH:
         return _add_months(today, 1)
+    if horizon == ForecastHorizon.TWO_MONTHS:
+        return _add_months(today, 2)
     if horizon == ForecastHorizon.QUARTER:
         return _add_months(today, 3)
     if horizon == ForecastHorizon.HALF_YEAR:

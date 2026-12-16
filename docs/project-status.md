@@ -1,6 +1,6 @@
 # Project status
 
-Last reviewed: 2026-12-14. This is the current release snapshot, not a task log.
+Last reviewed: 2026-12-16. This is the current release snapshot, not a task log.
 Detailed history belongs in [CHANGELOG](../CHANGELOG.md); future scope belongs in
 [roadmap](roadmap.md). Domain rules remain authoritative under [domains](index.md#domains).
 
@@ -16,6 +16,22 @@ environment. Direct public-internet exposure and multi-user hosting are unsuppor
 Publication did not deploy the owner server. Operational hardening remains
 explicitly deferred; the next product milestone is Oracle `2.0.0`, whose detailed
 design still requires approval.
+
+## Calendar and forecast update — 2026-12-16
+
+Calendar separates today from overdue dates, supports a single atomic review
+of selected cancellations and allows exact edits to one occurrence. The rule
+directory separates active, disabled and ended rules, with search and optional
+frequency groups. Forecast offers daily steps, date navigation and month zoom
+across two, three and six months. See [Calendar](ui-ux/screens/calendar.md)
+and [Forecast](ui-ux/screens/forecast.md).
+
+Migration `0020_pending_amount` is required. A downgrade is blocked while
+pending recurring amount exceptions exist. The existing public version and
+Oracle milestone are unchanged. Local verification covered the default backend
+suite, PostgreSQL integration suite, Angular tests and a browser exercise with
+synthetic data at 1440 and 390 pixels. Real-account interaction remains an
+owner acceptance step.
 
 ## Implemented capabilities
 

@@ -190,6 +190,20 @@ class OccurrenceVersionRequest(BaseModel):
     version: int = Field(ge=1)
 
 
+class SelectedOccurrence(OccurrenceVersionRequest):
+    id: UUID
+
+
+class CancelOverdueRequest(BaseModel):
+    items: list[SelectedOccurrence] = Field(min_length=1, max_length=5000)
+
+    @model_validator(mode="after")
+    def distinct_occurrences(self) -> Self:
+        if len({item.id for item in self.items}) != len(self.items):
+            raise ValueError("Each occurrence must be selected once")
+        return self
+
+
 class OccurrenceConfirmationOperationRequest(BaseModel):
     type: OperationType
     amount: Money
@@ -244,6 +258,7 @@ class OccurrenceConfirmRequest(OccurrenceVersionRequest):
 
 
 class OccurrencePostponeRequest(OccurrenceVersionRequest):
+    amount: Money | None = Field(default=None, gt=0)
     due_on: date
     rule_version: int | None = Field(default=None, ge=1)
 

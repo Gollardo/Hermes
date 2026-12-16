@@ -70,6 +70,7 @@ interface PlotCoordinate {
 }
 
 interface PlotPoint extends ForecastPoint, PlotCoordinate {
+  index: number;
   ariaLabel: string;
 }
 
@@ -159,6 +160,7 @@ interface ForecastRiskMarker extends PlotCoordinate {
     './forecast-chart.css',
     './forecast-details.css',
     './forecast-funds.css',
+    './forecast-explorer.css',
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
@@ -190,6 +192,7 @@ export class ForecastPage implements OnInit {
     return [
       { value: 'two_weeks', label: t('forecast.2Weeks') },
       { value: 'month', label: t('forecast.month') },
+      { value: 'two_months', label: t('forecast.twoMonths') },
       { value: 'quarter', label: t('forecast.quarter') },
       { value: 'half_year', label: t('forecast.halfYear') },
       { value: 'year', label: t('forecast.year') },
@@ -232,7 +235,41 @@ export class ForecastPage implements OnInit {
     return value ? buildForecastViewModel(value) : null;
   });
 
+  protected readonly zoom = signal<string | null>(null);
+  protected readonly previous = signal<{ index: number; zoom: string | null; on: string } | null>(
+    null,
+  );
+  protected readonly months = computed(() => {
+    const dataset = this.forecast();
+    if (!dataset || !['two_months', 'quarter', 'half_year'].includes(dataset.horizon)) return [];
+    const months = new Map<
+      string,
+      { id: string; name: string; days: { index: number; day: number }[] }
+    >();
+    dataset.points.forEach((point, index) => {
+      const id = point.on.slice(0, 7);
+      if (!months.has(id)) months.set(id, { id, name: compactDate(point.on, true), days: [] });
+      months.get(id)!.days.push({ index, day: Number(point.on.slice(-2)) });
+    });
+    return Array.from(months.values());
+  });
+  protected readonly shownIndex = computed(
+    () => this.hoveredPointIndex() ?? this.selectedPointIndex(),
+  );
+  protected readonly shownMonth = computed(() =>
+    this.months().find((month) => month.id === this.selectedPoint()?.on.slice(0, 7)),
+  );
+  protected readonly nextEvent = computed(
+    () =>
+      this.forecast()?.points.findIndex(
+        (p, i) => i > this.selectedPointIndex() && p.events.length > 0,
+      ) ?? -1,
+  );
   protected readonly selectedPoint = computed(() => {
+    const hover = this.hoveredPointIndex();
+    if (hover !== null && this.forecast()?.granularity === 'day')
+      return this.forecast()?.points[hover] ?? null;
+
     const viewModel = this.viewModel();
     if (!viewModel) return null;
     const selectedDate = this.selectedDate();
@@ -298,13 +335,18 @@ export class ForecastPage implements OnInit {
     if (!value?.points.length) return [];
     const scale = this.chartScale();
     const currency = this.baseCurrency();
-    return value.points.map((point) => {
+    const zoom = this.zoom();
+    const days = this.months().find((m) => m.id === zoom)?.days;
+    const first = days?.[0].index ?? 0;
+    const points = days ? value.points.slice(first, first + days.length) : value.points;
+    return points.map((point, i) => {
       const numericBalance = Number(point.closing_balance);
       const eventText = point.events.length
         ? t('forecast.operationsP0PressToShowDetails', { p0: point.events.length })
         : t('forecast.noOperations');
       return {
         ...point,
+        index: i + first,
         numericBalance,
         ariaLabel: t('forecast.p0BalanceP1P2ChangeP3P4', {
           p0: formatPointPeriod(point, value.granularity),
@@ -313,12 +355,17 @@ export class ForecastPage implements OnInit {
           p3: formatMoney(signedDecimal(point.change)),
           p4: eventText,
         }),
-        x: plotXForDate(point.on, value),
+        x: days
+          ? PLOT_LEFT + (PLOT_RIGHT - PLOT_LEFT) * (days.length === 1 ? 0.5 : i / (days.length - 1))
+          : plotXForDate(point.on, value),
         y: plotY(numericBalance, scale),
       };
     });
   });
 
+  protected readonly hitSize = computed(() =>
+    Math.max(1, (this.chartWidth() * 0.86) / Math.max(1, this.plot().length - 1)),
+  );
   protected readonly zeroY = computed(() => plotY(0, this.chartScale()));
   protected readonly bufferY = computed(() =>
     plotY(Number(this.forecast()?.minimum_balance_buffer ?? 0), this.chartScale()),
@@ -336,7 +383,9 @@ export class ForecastPage implements OnInit {
   protected readonly startingPlotPoint = computed<PlotCoordinate | null>(() => {
     const value = this.forecast();
     if (!value) return null;
-    const numericBalance = Number(value.starting_balance);
+    const numericBalance = Number(
+      this.zoom() ? this.plot()[0]?.opening_balance : value.starting_balance,
+    );
     return {
       x: PLOT_LEFT,
       y: plotY(numericBalance, this.chartScale()),
@@ -346,7 +395,17 @@ export class ForecastPage implements OnInit {
 
   protected readonly linePlot = computed<PlotCoordinate[]>(() => {
     const startingPoint = this.startingPlotPoint();
-    return startingPoint ? [startingPoint, ...this.plot()] : this.plot();
+    const points = this.plot();
+    if (!startingPoint) return points;
+    // A daily closing balance remains unchanged until the next day with a new balance.
+    if (this.forecast()?.granularity !== 'day') return [startingPoint, ...points];
+    const steps = [startingPoint];
+    for (const point of points) {
+      const last = steps.at(-1)!;
+      if (last.y !== point.y && last.x !== point.x) steps.push({ ...last, x: point.x });
+      steps.push(point);
+    }
+    return steps;
   });
 
   protected readonly areaPoints = computed(() => {
@@ -397,7 +456,7 @@ export class ForecastPage implements OnInit {
 
   protected readonly hoveredPoint = computed(() => {
     const index = this.hoveredPointIndex();
-    return index === null ? null : (this.plot()[index] ?? null);
+    return index === null ? null : (this.plot().find((point) => point.index === index) ?? null);
   });
 
   protected readonly cashGapMarker = computed<ForecastRiskMarker | null>(() => {
@@ -504,31 +563,66 @@ export class ForecastPage implements OnInit {
     this.loadForecast();
   }
 
-  protected selectPoint(index: number): void {
+  protected selectPoint(index: number, zoom = this.zoom()) {
+    const dataset = this.forecast();
+    const point = dataset?.points[index];
+    if (!point) return;
+    const current = dataset.points[this.selectedPointIndex()];
+    if (current && dataset.granularity === 'day' && this.selectedPointIndex() !== index) {
+      this.previous.set({ index: this.selectedPointIndex(), zoom: this.zoom(), on: current.on });
+    }
+    this.hoveredPointIndex.set(null);
     this.selectedPointIndex.set(index);
     this.selectedDate.set(null);
+    this.zoom.set(zoom === null ? null : point.on.slice(0, 7));
   }
-
+  protected goBack() {
+    const previous = this.previous();
+    if (previous) this.selectPoint(previous.index, previous.zoom);
+  }
+  protected selectMonth(id: string) {
+    const days = this.months().find((m) => m.id === id)?.days;
+    const point = this.forecast()?.points[this.selectedPointIndex()];
+    if (!days?.length || !point) return;
+    const day = Number(point.on.slice(-2));
+    this.selectPoint((days.find((d) => d.day >= day) ?? days.at(-1)!).index);
+  }
+  protected magnify(id: string | null) {
+    const dataset = this.forecast();
+    const days = this.months().find((m) => m.id === id)?.days;
+    if (!dataset) return;
+    if (!days || days.some((d) => d.index === this.selectedPointIndex())) {
+      this.selectPoint(this.selectedPointIndex(), id);
+      return;
+    }
+    const low = days.reduce((a, b) =>
+      compareDecimal(
+        dataset.points[a.index].closing_balance,
+        dataset.points[b.index].closing_balance,
+      ) <= 0
+        ? a
+        : b,
+    );
+    this.selectPoint(low.index, id);
+  }
   protected selectTimelineEvent(event: ForecastTimelineEvent): void {
-    this.selectedPointIndex.set(event.pointIndex);
-    this.selectedDate.set(event.due_on);
+    this.selectRiskPoint(event.pointIndex, event.due_on);
   }
-
   protected selectRiskPoint(index: number, on: string | null): void {
     if (index < 0 || on === null) return;
-    this.selectedPointIndex.set(index);
+    this.selectPoint(index);
     this.selectedDate.set(on);
   }
 
   protected movePointFocus(event: KeyboardEvent, index: number): void {
-    const lastIndex = this.plot().length - 1;
+    const lastIndex = this.plot().at(-1)!.index;
     const nextIndex =
       event.key === 'Home'
-        ? 0
+        ? this.plot()[0].index
         : event.key === 'End'
           ? lastIndex
           : event.key === 'ArrowLeft'
-            ? Math.max(0, index - 1)
+            ? Math.max(this.plot()[0].index, index - 1)
             : event.key === 'ArrowRight'
               ? Math.min(lastIndex, index + 1)
               : null;
@@ -536,9 +630,11 @@ export class ForecastPage implements OnInit {
     event.preventDefault();
     this.selectPoint(nextIndex);
     const canvas = (event.currentTarget as HTMLElement).parentElement;
-    queueMicrotask(() =>
-      canvas?.querySelectorAll<HTMLButtonElement>('.chart-point')[nextIndex]?.focus(),
-    );
+    const offset = nextIndex - this.plot()[0].index;
+    queueMicrotask(() => {
+      const controls = canvas?.querySelectorAll<HTMLButtonElement>('.chart-point');
+      controls?.[offset]?.focus();
+    });
   }
 
   protected showPoint(index: number): void {
@@ -678,6 +774,8 @@ export class ForecastPage implements OnInit {
     this.loading.set(true);
     this.error.set(null);
     this.forecast.set(null);
+    this.previous.set(null);
+    this.zoom.set(null);
     this.selectedPointIndex.set(0);
     this.selectedDate.set(null);
     this.hoveredPointIndex.set(null);
@@ -770,7 +868,7 @@ function fundColor(index: number): string {
 }
 
 function isForecastHorizon(value: string | null): value is ForecastHorizon {
-  return ['two_weeks', 'month', 'quarter', 'half_year', 'year'].includes(value ?? '');
+  return ['two_weeks', 'month', 'two_months', 'quarter', 'half_year', 'year'].includes(value ?? '');
 }
 
 function segment(

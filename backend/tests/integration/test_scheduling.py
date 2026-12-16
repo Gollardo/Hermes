@@ -1418,3 +1418,90 @@ def test_confirmation_accepts_historical_date_and_preserves_schedule(
         assert client.get("/api/v1/accounts").json()[0]["balance"] == "80.0000"
         if source_kind == "recurring":
             assert _occurrences(client, rule["id"])[1:] == siblings
+
+
+def test_overdue_selection_and_amount_override(postgres_database_settings: Settings) -> None:
+    app = create_app(postgres_database_settings)
+    with TestClient(app) as client:
+        assert client.post("/api/v1/setup", json=SETUP_PAYLOAD).status_code == 201
+        headers = _headers(client)
+        account = _account(client, headers, "Main", "100")
+        category = _category(client, headers, "Food", "expense")
+        today = _horizon_today(client, headers)
+        payload = _rule_payload(
+            operation_type="expense",
+            start_on=today,
+            end_on=today + timedelta(days=4),
+            amount="10",
+            account_id=account,
+            category_id=category,
+        )
+        rule = client.post("/api/v1/scheduling/rules", headers=headers, json=payload).json()
+        first, second, third, fourth, last = _occurrences(client, rule["id"])
+        base = "/api/v1/scheduling/occurrences"
+
+        def edit(item: dict[str, object], days: int, amount: str) -> dict[str, Any]:
+            response = client.post(
+                f"{base}/{item['id']}/postpone",
+                headers=headers,
+                json={
+                    "version": item["version"],
+                    "due_on": (today + timedelta(days=days)).isoformat(),
+                    "amount": amount,
+                },
+            )
+            assert response.status_code == 200, response.text
+            return dict(response.json())
+
+        first = edit(first, -3, "9.1234")
+        second = edit(second, -1, "8")
+        assert first["amount"] == "9.1234"
+        assert first["status"] == "postponed"
+        fourth = edit(fourth, 3, "7.3456")
+        assert fourth["status"] == "pending" and fourth["manually_modified"]
+        assert fourth["amount"] == "7.3456"
+        changed = client.put(
+            f"/api/v1/scheduling/rules/{rule['id']}",
+            headers=headers,
+            json={
+                **payload,
+                "amount": "11",
+                "active": True,
+                "version": rule["version"],
+                "shift_future_on_postpone": True,
+            },
+        )
+        assert changed.status_code == 200
+        reread = {item["id"]: item for item in _occurrences(client, rule["id"])}
+        assert reread[fourth["id"]]["amount"] == "7.3456"
+        third = reread[third["id"]]
+        shifted = client.post(
+            f"{base}/{third['id']}/postpone",
+            headers=headers,
+            json={
+                "version": third["version"],
+                "rule_version": changed.json()["version"],
+                "due_on": (today + timedelta(days=3)).isoformat(),
+                "amount": "12.5",
+            },
+        )
+        assert shifted.status_code == 200 and shifted.json()["shifted_occurrences"] == 1
+        assert client.get(f"{base}/{fourth['id']}").json()["due_on"] == fourth["due_on"]
+
+        def batch(*items: dict[str, object]) -> int:
+            return client.post(
+                f"{base}/cancel-overdue",
+                headers=headers,
+                json={"items": [{"id": i["id"], "version": i["version"]} for i in items]},
+            ).status_code
+
+        assert batch(first, first) == 422
+        assert batch(first, {**second, "version": 1}) == 409
+        assert batch(first, fourth) == 409
+        assert client.get(f"{base}/{first['id']}").json()["status"] == "postponed"
+        assert batch(first, second) == 204
+        for row in (first, second):
+            cancelled = client.get(f"{base}/{row['id']}").json()
+            assert cancelled["status"] == "cancelled" and cancelled["due_on"] == row["due_on"]
+        assert client.get(f"{base}/{last['id']}").json()["status"] == "pending"
+        assert client.get("/api/v1/accounts").json()[0]["balance"] == "100.0000"

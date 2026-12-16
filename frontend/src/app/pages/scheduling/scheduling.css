@@ -7,27 +7,11 @@
   margin-bottom: 0;
 }
 
-.status-note {
-  background: var(--surface-soft);
-  border: 1px solid var(--line);
-  border-radius: 0.75rem;
-  margin: 0;
-  padding: 0.75rem 1rem;
-}
-
-.calendar-panel,
-.upcoming-panel {
-  min-width: 0;
-}
-
 .calendar-panel {
   container-type: inline-size;
   order: 2;
+  min-width: 0;
   padding: clamp(1.15rem, 2.5vw, 1.65rem);
-}
-
-.upcoming-panel {
-  order: 1;
 }
 
 .calendar-toolbar,

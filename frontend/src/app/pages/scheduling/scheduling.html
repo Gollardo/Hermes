@@ -16,10 +16,15 @@
   @if (error(); as message) {
     <p class="form-error" role="alert">{{ message }}</p>
   }
-  @if (actionNotice(); as message) {
-    <p class="status-note" role="status">{{ message }}</p>
-  }
-
+  <app-occurrence-review
+    [items]="upcoming()"
+    [todayIso]="today()"
+    [currency]="baseCurrency()"
+    [rules]="rules()"
+    [loading]="loading()"
+    (refresh)="refreshReview($event)"
+    (details)="openOccurrenceEditor($event)"
+  />
   <section class="panel calendar-panel" aria-labelledby="calendar-title">
     <div class="calendar-toolbar">
       <div>
@@ -71,6 +76,7 @@
         </select>
       </label>
     </form>
+    <small class="filter-hint">{{ t('review.gridFilter') }}</small>
 
     <p class="calendar-scroll-hint">{{ t('scheduling.swipeSidewaysToSeeTheRemainingDays') }}</p>
     <div class="calendar-scroll" tabindex="0" [attr.aria-label]="t('scheduling.calendarGrid')">
@@ -129,309 +135,21 @@
     </div>
   </section>
 
-  <section class="panel upcoming-panel" aria-labelledby="upcoming-title">
-    <div class="panel-heading">
-      <div>
-        <p class="section-label">{{ t('home.todayAndOverdue') }}</p>
-        <h2 id="upcoming-title">{{ t('home.needsAttention') }}</h2>
-        <p>{{ t('scheduling.futureEventsStayInTheCalendarWithout') }}</p>
-      </div>
-      <span class="count-pill">
-        {{ t('scheduling.p0OfP1', { p0: upcoming().length, p1: upcomingTotal() }) }}
-      </span>
-    </div>
-
-    @if (loading() && !upcoming().length) {
-      <p class="empty-state">{{ t('scheduling.loadingPlannedOperations') }}</p>
-    } @else if (!upcoming().length) {
-      <p class="empty-state attention-empty">
-        {{ t('scheduling.noPendingOrOverdueOperationsToday') }}
-      </p>
-    } @else {
-      <div class="upcoming-list">
-        @for (group of upcomingGroups(); track group.dueOn) {
-          <section class="upcoming-date-group" [attr.aria-labelledby]="'date-' + group.dueOn">
-            <div class="upcoming-date-heading">
-              <h3 [id]="'date-' + group.dueOn">
-                <time [attr.datetime]="group.dueOn">{{ group.dueOn | textDate }}</time>
-              </h3>
-            </div>
-            @for (occurrence of group.occurrences; track occurrence.id) {
-              <article class="upcoming-item" [class.overdue]="occurrence.overdue">
-                <div class="occurrence-copy">
-                  <div class="occurrence-kicker">
-                    <span class="badge"
-                      >{{ sourceLabel(occurrence) }} · {{ typeLabel(occurrence.type) }}</span
-                    >
-                    @if (occurrence.overdue) {
-                      <strong> {{ t('home.overdue') }} </strong>
-                    } @else {
-                      <span>{{ statusLabel(occurrence.status) }}</span>
-                    }
-                  </div>
-                  <h3>{{ occurrenceTitle(occurrence) }}</h3>
-                  <p>
-                    {{ accountDirection(occurrence) }} ·
-                    {{ occurrence.category_name || t('scheduling.noCategory') }}
-                  </p>
-                  @if (occurrence.allocate_to_funds) {
-                    <p>
-                      <strong> {{ t('scheduling.afterTheTransferTheAmountIsAllocated') }} </strong>
-                    </p>
-                  }
-                </div>
-                <div
-                  class="occurrence-decision"
-                  [class.editing]="editingConfirmationId() === occurrence.id"
-                >
-                  <div class="occurrence-value">
-                    <strong class="occurrence-amount"
-                      >{{ occurrence.amount | money }} {{ baseCurrency() }}</strong
-                    >
-                    @if (actionable(occurrence) && editingConfirmationId() !== occurrence.id) {
-                      <button
-                        type="button"
-                        class="secondary amount-edit-trigger"
-                        (click)="editConfirmationAmount(occurrence)"
-                        [attr.aria-label]="
-                          t('scheduling.changeAmountFor', { name: occurrenceTitle(occurrence) })
-                        "
-                      >
-                        {{ t('accounts.edit') }}
-                      </button>
-                    }
-                  </div>
-                  @if (actionable(occurrence)) {
-                    <div class="quick-actions">
-                      <div
-                        class="confirmation-action"
-                        [class.editing]="editingConfirmationId() === occurrence.id"
-                      >
-                        @if (editingConfirmationId() === occurrence.id) {
-                          <label [for]="'confirm-amount-' + occurrence.id">
-                            {{ t('scheduling.confirmationAmountP0', { p0: baseCurrency() }) }}
-                          </label>
-                          <div class="confirmation-editor">
-                            <input
-                              appDecimalInput="expression"
-                              [id]="'confirm-amount-' + occurrence.id"
-                              type="text"
-                              inputmode="text"
-                              autocomplete="off"
-                              [formControl]="confirmationForm.controls.amount"
-                              [attr.aria-invalid]="!validConfirmationAmount(occurrence)"
-                              [attr.aria-describedby]="
-                                !validConfirmationAmount(occurrence)
-                                  ? 'confirm-error-' + occurrence.id
-                                  : null
-                              "
-                            />
-                            <button
-                              type="button"
-                              class="secondary amount-edit-cancel"
-                              (click)="cancelConfirmationAmountEdit()"
-                            >
-                              {{ t('scheduling.cancel') }}
-                            </button>
-                          </div>
-                        }
-                        <label [for]="'confirm-date-' + occurrence.id">{{
-                          t('operations.postingDate')
-                        }}</label>
-                        <input
-                          type="date"
-                          [id]="'confirm-date-' + occurrence.id"
-                          [value]="confirmationDate(occurrence)"
-                          [max]="today()"
-                          (input)="setConfirmationDate(occurrence.id, $any($event.target).value)"
-                          [attr.aria-invalid]="!validConfirmationDate(occurrence)"
-                        />
-                        @if (!validConfirmationDate(occurrence)) {
-                          <p class="field-error">{{ t('operations.validFactDate') }}</p>
-                        }
-                        <button
-                          type="button"
-                          (click)="confirm(occurrence)"
-                          [disabled]="
-                            busyOccurrenceId() === occurrence.id ||
-                            !validConfirmationAmount(occurrence) ||
-                            !validConfirmationDate(occurrence)
-                          "
-                        >
-                          {{
-                            occurrence.allocate_to_funds
-                              ? t('funds.transferAndAllocate')
-                              : t('scheduling.confirm')
-                          }}
-                        </button>
-                        @if (!validConfirmationAmount(occurrence)) {
-                          <span class="field-error" [id]="'confirm-error-' + occurrence.id">
-                            {{ t('scheduling.enterAPositiveAmountWithUpTo') }}
-                          </span>
-                        }
-                      </div>
-                      <details class="secondary-actions">
-                        <summary>{{ t('accounts.more') }}</summary>
-                        <div class="secondary-actions-body">
-                          <div class="postpone-action">
-                            <label [for]="'postpone-' + occurrence.id">
-                              {{ t('scheduling.newDate') }}
-                            </label>
-                            <input
-                              [id]="'postpone-' + occurrence.id"
-                              type="date"
-                              [value]="postponeDate(occurrence)"
-                              (input)="setPostponeDate(occurrence.id, $any($event.target).value)"
-                            />
-                            <button
-                              type="button"
-                              class="secondary"
-                              (click)="postpone(occurrence)"
-                              [disabled]="
-                                busyOccurrenceId() === occurrence.id ||
-                                postponeDate(occurrence) === occurrence.due_on
-                              "
-                            >
-                              {{
-                                occurrenceRule(occurrence)?.shift_future_on_postpone
-                                  ? t('scheduling.shiftSeries')
-                                  : t('scheduling.postpone')
-                              }}
-                            </button>
-                            @if (postponeConsequence(occurrence); as consequence) {
-                              <p class="hint">{{ consequence }}</p>
-                            }
-                          </div>
-                          <button
-                            type="button"
-                            class="danger cancel-action"
-                            (click)="cancel(occurrence)"
-                            [disabled]="busyOccurrenceId() === occurrence.id"
-                          >
-                            {{ t('scheduling.cancel0581') }}
-                          </button>
-                          @if (occurrence.source_kind === 'one_off') {
-                            <a
-                              class="secondary button-link"
-                              routerLink="/operations"
-                              [queryParams]="{ plan: occurrence.id }"
-                            >
-                              {{ t('accounts.edit') }}
-                            </a>
-                          }
-                        </div>
-                      </details>
-                    </div>
-                  }
-                </div>
-              </article>
-            }
-          </section>
-        }
-      </div>
-      @if (upcomingTotal() > upcoming().length) {
-        <p class="list-limit-note">
-          {{ t('scheduling.showingTheFirstP0EventsFindThe', { p0: upcoming().length }) }}
-        </p>
-      }
-    }
-  </section>
-
-  <div class="directory-grid rules-grid single-column">
-    <section class="panel directory-list-panel" aria-labelledby="rules-title">
-      <div class="panel-heading">
-        <div>
-          <p class="section-label">{{ t('scheduling.templates') }}</p>
-          <h2 id="rules-title">{{ t('scheduling.recurringRules') }}</h2>
-          <p>{{ t('scheduling.changesApplyOnlyToUntouchedPlannedOccurrences') }}</p>
-        </div>
-        <span class="count-pill">{{ rules().length }}</span>
-      </div>
-
-      @if (!rules().length) {
-        <p class="empty-state">{{ t('scheduling.createYourFirstRuleToGenerateOccurrences') }}</p>
-      } @else {
-        <div class="item-list">
-          @for (rule of rules(); track rule.id) {
-            <article class="directory-item" [class.archived]="!rule.active">
-              <div class="directory-item-main">
-                <div class="item-copy">
-                  <span class="badge"
-                    >{{ recurrenceLabel(rule) }} · {{ typeLabel(rule.type) }}</span
-                  >
-                  <h3>{{ ruleTitle(rule) }}</h3>
-                  <p>
-                    {{ rule.account_name }}
-                    @if (rule.destination_account_name) {
-                      → {{ rule.destination_account_name }}
-                    }
-                    {{ t('scheduling.fromP0', { p0: (rule.start_on | textDate) }) }}
-                    @if (rule.end_on) {
-                      {{ t('operations.throughP0', { p0: (rule.end_on | textDate) }) }}
-                    } @else {
-                      {{ t('scheduling.noEndDate') }}
-                    }
-                  </p>
-                  @if (rule.allocate_to_funds) {
-                    <p>{{ t('scheduling.afterTheTransferTheAmountIsAllocated0589') }}</p>
-                  }
-                  @if (rule.shift_future_on_postpone) {
-                    <p>
-                      {{ t('scheduling.followingEventsShiftTogetherWithThePostponed') }}
-                      @if (rule.series_shift_days) {
-                        {{
-                          t('scheduling.currentShiftP0P1Days', {
-                            p0: signedDays(rule.series_shift_days),
-                          })
-                        }}
-                      }
-                    </p>
-                  }
-                </div>
-              </div>
-              <div class="directory-item-side">
-                <strong>{{ rule.amount | money }} {{ baseCurrency() }}</strong>
-                <span class="badge">{{
-                  rule.active ? t('scheduling.active') : t('scheduling.disabled')
-                }}</span>
-                <div class="item-actions">
-                  <button
-                    type="button"
-                    class="secondary"
-                    (click)="editRule(rule)"
-                    [disabled]="saving()"
-                  >
-                    {{ t('accounts.edit') }}
-                  </button>
-                  <details class="secondary-actions rule-secondary-actions">
-                    <summary>{{ t('accounts.more') }}</summary>
-                    <div class="secondary-actions-body">
-                      <button
-                        type="button"
-                        [class.secondary]="!rule.active"
-                        [class.danger]="rule.active"
-                        (click)="toggleRule(rule)"
-                        [disabled]="saving()"
-                      >
-                        {{ rule.active ? t('scheduling.disable') : t('scheduling.enable') }}
-                      </button>
-                    </div>
-                  </details>
-                </div>
-              </div>
-            </article>
-          }
-        </div>
-      }
-    </section>
-  </div>
-
+  <app-rule-directory
+    [rules]="ruleRows()"
+    [today]="today()"
+    [currency]="baseCurrency()"
+    [saving]="saving()"
+    (createRule)="openRule()"
+    (editRule)="editRule($event)"
+    (changeStatus)="toggleRule($event)"
+  />
   @if (selectedCalendarDay(); as selectedDay) {
     <app-calendar-day-dialog
       [day]="selectedDay"
       [baseCurrency]="baseCurrency()"
       (closed)="closeCalendarDay()"
-      (occurrenceSelected)="openOccurrenceEditor($event)"
+      (occurrenceSelected)="openDayItem($event)"
     />
   }
 

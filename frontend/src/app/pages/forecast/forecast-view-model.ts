@@ -1,4 +1,5 @@
-export type ForecastHorizon = 'two_weeks' | 'month' | 'quarter' | 'half_year' | 'year';
+export type ForecastHorizon =
+  'two_weeks' | 'month' | 'two_months' | 'quarter' | 'half_year' | 'year';
 export type ForecastBalanceMode = 'free' | 'total';
 export type ForecastOperationType = 'income' | 'expense' | 'transfer';
 

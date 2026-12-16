@@ -1,21 +1,24 @@
 import { UiMotion } from '../../shared/ui-motion';
-import { t, localizedSignal, locale, plural } from '../../i18n/i18n';
+import { t, localizedSignal, locale } from '../../i18n/i18n';
 import { HttpClient, HttpParams } from '@angular/common/http';
 import {
   ChangeDetectionStrategy,
   Component,
   OnInit,
+  viewChild,
   computed,
   inject,
   signal,
 } from '@angular/core';
 import { NonNullableFormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
-import { ActivatedRoute, Router, RouterLink } from '@angular/router';
+import { ActivatedRoute, Router } from '@angular/router';
 import { EMPTY, Observable, expand, forkJoin, reduce } from 'rxjs';
 
 import { environment } from '../../../environments/environment';
 import { apiErrorMessage } from '../../core/api-error';
-import { DateTextPipe } from '../../shared/date-text.pipe';
+import { OccurrenceReview } from './occurrence-review';
+import { RuleDirectory } from './rule-directory';
+import { signedDays } from './schedule-labels';
 import { currencySymbol, formatMoney, MoneyPipe } from '../../shared/money.pipe';
 import { EntityCombobox, EntityOption } from '../../shared/entity-combobox';
 import { categoryComboboxOptions } from '../../shared/category-combobox';
@@ -26,11 +29,13 @@ import {
 } from '../../shared/decimal-input';
 import { ModalFocus } from '../../shared/modal-focus';
 import { revealInvalidFields } from '../../shared/form-validation';
-import { CalendarDayDialog } from './calendar-day-dialog';
+import {
+  CalendarDayDialog,
+  ScheduledOccurrence as ExpectedOccurrence,
+} from './calendar-day-dialog';
 
 type OperationType = 'income' | 'expense' | 'transfer';
 type Frequency = 'daily' | 'weekly' | 'monthly' | 'yearly';
-type OccurrenceStatus = 'pending' | 'confirmed' | 'postponed' | 'cancelled';
 
 interface Account {
   id: string;
@@ -50,7 +55,7 @@ interface Settings {
   base_currency: string;
 }
 
-interface RecurringRule {
+export interface RecurringRule {
   id: string;
   type: OperationType;
   frequency: Frequency;
@@ -73,31 +78,6 @@ interface RecurringRule {
   version: number;
 }
 
-interface ExpectedOccurrence {
-  id: string;
-  source_kind: 'recurring' | 'one_off';
-  rule_id: string | null;
-  scheduled_on: string;
-  due_on: string;
-  status: OccurrenceStatus;
-  manually_modified: boolean;
-  series_shift_days: number;
-  preserve_from_series_shift: boolean;
-  overdue: boolean;
-  type: OperationType;
-  amount: string;
-  description: string | null;
-  account_id: string;
-  account_name: string;
-  destination_account_id: string | null;
-  destination_account_name: string | null;
-  category_id: string | null;
-  category_name: string | null;
-  allocate_to_funds: boolean;
-  actual_operation_id: string | null;
-  version: number;
-}
-
 interface OccurrencePage {
   items: ExpectedOccurrence[];
   page: number;
@@ -113,14 +93,6 @@ interface Materialization {
   cancelled: number;
 }
 
-interface PostponeResult extends ExpectedOccurrence {
-  series_shift_applied: boolean;
-  shift_days: number;
-  shifted_occurrences: number;
-  preserved_occurrences: number;
-  rule_version: number;
-}
-
 interface CalendarDay {
   iso: string;
   day: number;
@@ -129,18 +101,14 @@ interface CalendarDay {
   occurrences: ExpectedOccurrence[];
 }
 
-interface UpcomingGroup {
-  dueOn: string;
-  occurrences: ExpectedOccurrence[];
-}
-
 @Component({
   selector: 'app-scheduling-page',
   imports: [
     ReactiveFormsModule,
-    RouterLink,
+    OccurrenceReview,
+    RuleDirectory,
     MoneyPipe,
-    DateTextPipe,
+
     EntityCombobox,
     DecimalInput,
     ModalFocus,
@@ -164,7 +132,26 @@ export class SchedulingPage implements OnInit {
   protected readonly rules = signal<RecurringRule[]>([]);
   protected readonly calendarOccurrences = signal<ExpectedOccurrence[]>([]);
   protected readonly upcoming = signal<ExpectedOccurrence[]>([]);
-  protected readonly upcomingTotal = signal(0);
+  private readonly review = viewChild.required(OccurrenceReview);
+  private readonly directory = viewChild.required(RuleDirectory);
+  protected readonly ruleRows = computed(() => {
+    const past = new Map<string, string[]>();
+    for (const item of this.upcoming()) {
+      if (item.rule_id && item.overdue) {
+        const dates = past.get(item.rule_id) ?? [];
+        dates.push(item.due_on);
+        past.set(item.rule_id, dates);
+      }
+    }
+    return this.rules().map((rule) => ({
+      ...rule,
+      title: this.ruleTitle(rule),
+      cadence: this.recurrenceLabel(rule),
+      kind: this.typeLabel(rule.type),
+      offset: rule.series_shift_days ? signedDays(rule.series_shift_days) : '',
+      overdueDates: past.get(rule.id) ?? [],
+    }));
+  });
   protected readonly signedDays = signedDays;
   protected readonly today = signal('');
   protected readonly selectedMonth = signal('');
@@ -175,20 +162,11 @@ export class SchedulingPage implements OnInit {
   protected readonly error = localizedSignal();
   protected readonly editingId = signal<string | null>(null);
   protected readonly ruleFormOpen = signal(false);
-  protected readonly busyOccurrenceId = signal<string | null>(null);
-  protected readonly confirmationDates = signal<Record<string, string>>({});
-  protected readonly postponeDates = signal<Record<string, string>>({});
-  protected readonly editingConfirmationId = signal<string | null>(null);
   protected readonly selectedCalendarDay = signal<CalendarDay | null>(null);
-  protected readonly actionNotice = localizedSignal();
 
   protected readonly filters = this.builder.group({
     accountId: [''],
     type: this.builder.control<OperationType | ''>(''),
-  });
-
-  protected readonly confirmationForm = this.builder.group({
-    amount: ['', [Validators.required, moneyExpressionValidator]],
   });
 
   protected readonly ruleForm = this.builder.group({
@@ -220,16 +198,6 @@ export class SchedulingPage implements OnInit {
     return new Intl.DateTimeFormat(locale(), { month: 'long', year: 'numeric' }).format(
       new Date(parsed.year, parsed.month - 1, 1),
     );
-  });
-
-  protected readonly upcomingGroups = computed<UpcomingGroup[]>(() => {
-    const groups = new Map<string, ExpectedOccurrence[]>();
-    for (const occurrence of this.upcoming()) {
-      const items = groups.get(occurrence.due_on) ?? [];
-      items.push(occurrence);
-      groups.set(occurrence.due_on, items);
-    }
-    return Array.from(groups, ([dueOn, occurrences]) => ({ dueOn, occurrences }));
   });
 
   protected readonly calendarDays = computed<CalendarDay[]>(() => {
@@ -351,7 +319,8 @@ export class SchedulingPage implements OnInit {
         })
       : this.http.post<RecurringRule>(`${environment.apiBaseUrl}/scheduling/rules`, body);
     request.subscribe({
-      next: () => {
+      next: (rule) => {
+        this.directory().saved(rule, !existing);
         this.ruleSubmissionAttempted.set(false);
         this.saving.set(false);
         this.cancelEdit();
@@ -423,14 +392,6 @@ export class SchedulingPage implements OnInit {
   }
 
   protected toggleRule(rule: RecurringRule): void {
-    if (
-      rule.active &&
-      !window.confirm(
-        t('scheduling.disableRuleP0', { p0: this.ruleTitle(rule) }) +
-          t('scheduling.untouchedFutureEventsWillBeCancelledConfirmed'),
-      )
-    )
-      return;
     this.saving.set(true);
     this.http
       .put<RecurringRule>(`${environment.apiBaseUrl}/scheduling/rules/${rule.id}`, {
@@ -451,7 +412,8 @@ export class SchedulingPage implements OnInit {
         version: rule.version,
       })
       .subscribe({
-        next: () => {
+        next: (updated) => {
+          this.directory().saved(updated, false);
           this.saving.set(false);
           this.loadSchedule();
         },
@@ -472,17 +434,6 @@ export class SchedulingPage implements OnInit {
   protected resetMonth(): void {
     this.selectedMonth.set(`${this.today().slice(0, 7)}-01`);
     this.loadOccurrences();
-  }
-
-  protected occurrenceTitle(occurrence: ExpectedOccurrence): string {
-    if (occurrence.description) return occurrence.description;
-    return this.typeLabel(occurrence.type);
-  }
-
-  protected sourceLabel(occurrence: ExpectedOccurrence): string {
-    return occurrence.source_kind === 'one_off'
-      ? t('scheduling.oneOff')
-      : t('scheduling.recurring');
   }
 
   protected ruleTitle(rule: RecurringRule): string {
@@ -532,21 +483,6 @@ export class SchedulingPage implements OnInit {
     return this.frequencyLabel(rule.frequency).toLowerCase();
   }
 
-  protected statusLabel(status: OccurrenceStatus): string {
-    return {
-      pending: t('scheduling.pending'),
-      confirmed: t('scheduling.confirmed'),
-      postponed: t('scheduling.postponed'),
-      cancelled: t('scheduling.cancelled'),
-    }[status];
-  }
-
-  protected accountDirection(occurrence: ExpectedOccurrence): string {
-    return occurrence.destination_account_name
-      ? `${occurrence.account_name} → ${occurrence.destination_account_name}`
-      : occurrence.account_name;
-  }
-
   protected actionable(occurrence: ExpectedOccurrence): boolean {
     return occurrence.status === 'pending' || occurrence.status === 'postponed';
   }
@@ -580,6 +516,17 @@ export class SchedulingPage implements OnInit {
       : null;
   }
 
+  protected openDayItem(item: ExpectedOccurrence) {
+    this.closeCalendarDay();
+    if (this.actionable(item)) this.review().edit(item);
+    else this.openOccurrenceEditor(item);
+  }
+  protected refreshReview(withRules: boolean) {
+    this.loading.set(true);
+    this.error.set(null);
+    if (withRules) this.loadSchedule();
+    else this.loadOccurrences();
+  }
   protected openOccurrenceEditor(occurrence: ExpectedOccurrence): void {
     if (occurrence.source_kind === 'one_off') {
       void this.router.navigate(['/operations'], { queryParams: { plan: occurrence.id } });
@@ -594,111 +541,6 @@ export class SchedulingPage implements OnInit {
 
   protected closeCalendarDay(): void {
     this.selectedCalendarDay.set(null);
-  }
-
-  protected postponeDate(occurrence: ExpectedOccurrence): string {
-    return this.postponeDates()[occurrence.id] ?? occurrence.due_on;
-  }
-
-  protected setPostponeDate(occurrenceId: string, value: string): void {
-    this.postponeDates.update((dates) => ({ ...dates, [occurrenceId]: value }));
-  }
-
-  protected confirm(occurrence: ExpectedOccurrence): void {
-    const amount = this.confirmationAmount(occurrence);
-    const normalized = moneyExpressionPayload(amount);
-    if (
-      normalized === null ||
-      !positiveDecimal(normalized) ||
-      !this.validConfirmationDate(occurrence)
-    )
-      return;
-    this.runOccurrenceAction(
-      occurrence,
-      'confirm',
-      {
-        version: occurrence.version,
-        amount: normalized,
-        occurred_on: this.confirmationDate(occurrence),
-      },
-      () => t('scheduling.couldNotConfirmThePlannedOperation'),
-    );
-  }
-
-  protected confirmationAmount(occurrence: ExpectedOccurrence): string {
-    return this.editingConfirmationId() === occurrence.id
-      ? this.confirmationForm.controls.amount.value
-      : occurrence.amount;
-  }
-
-  protected editConfirmationAmount(occurrence: ExpectedOccurrence): void {
-    this.confirmationForm.controls.amount.setValue(occurrence.amount);
-    this.editingConfirmationId.set(occurrence.id);
-  }
-
-  protected cancelConfirmationAmountEdit(): void {
-    this.confirmationForm.reset();
-    this.editingConfirmationId.set(null);
-  }
-
-  protected validConfirmationAmount(occurrence: ExpectedOccurrence): boolean {
-    return positiveDecimal(this.confirmationAmount(occurrence));
-  }
-
-  protected occurrenceRule(occurrence: ExpectedOccurrence): RecurringRule | undefined {
-    return this.rules().find((rule) => rule.id === occurrence.rule_id);
-  }
-
-  protected postponeConsequence(occurrence: ExpectedOccurrence): string | null {
-    const rule = this.occurrenceRule(occurrence);
-    const next = this.postponeDate(occurrence);
-    if (!rule?.shift_future_on_postpone || !next || next === occurrence.due_on) return null;
-    const days = daysBetween(occurrence.due_on, next);
-    return t('scheduling.theCurrentDateAndFollowingUntouchedEvents', { p0: signedDays(days) });
-  }
-
-  protected confirmationDate(occurrence: ExpectedOccurrence): string {
-    return (
-      this.confirmationDates()[occurrence.id] ??
-      (occurrence.due_on < this.today() ? occurrence.due_on : this.today())
-    );
-  }
-
-  protected setConfirmationDate(occurrenceId: string, value: string): void {
-    this.confirmationDates.update((dates) => ({ ...dates, [occurrenceId]: value }));
-  }
-
-  protected validConfirmationDate(occurrence: ExpectedOccurrence): boolean {
-    const value = this.confirmationDate(occurrence);
-    return /^\d{4}-\d{2}-\d{2}$/.test(value) && value <= this.today();
-  }
-
-  protected postpone(occurrence: ExpectedOccurrence): void {
-    const dueOn = this.postponeDate(occurrence);
-    if (!dueOn || dueOn === occurrence.due_on) return;
-    const rule = this.occurrenceRule(occurrence);
-    this.runOccurrenceAction(
-      occurrence,
-      'postpone',
-      {
-        version: occurrence.version,
-        due_on: dueOn,
-        ...(rule?.shift_future_on_postpone ? { rule_version: rule.version } : {}),
-      },
-      () => t('scheduling.couldNotPostponeThePlannedOperation'),
-    );
-  }
-
-  protected cancel(occurrence: ExpectedOccurrence): void {
-    if (
-      !window.confirm(
-        t('scheduling.cancelPlannedOperationP0', { p0: this.occurrenceTitle(occurrence) }),
-      )
-    )
-      return;
-    this.runOccurrenceAction(occurrence, 'cancel', { version: occurrence.version }, () =>
-      t('scheduling.couldNotCancelThePlannedOperation'),
-    );
   }
 
   private materializeAndLoad(): void {
@@ -768,30 +610,25 @@ export class SchedulingPage implements OnInit {
       .set('page_size', '367')
       .set('due_from', range.start)
       .set('due_to', range.end);
-    let upcomingParams = new HttpParams()
-      .set('page_size', '12')
+    const upcomingParams = new HttpParams()
+      .set('page_size', '367')
       .set('due_to', this.today())
       .append('status', 'pending')
       .append('status', 'postponed');
     if (filters.accountId) {
       calendarParams = calendarParams.set('account_id', filters.accountId);
-      upcomingParams = upcomingParams.set('account_id', filters.accountId);
     }
     if (filters.type) {
       calendarParams = calendarParams.set('type', filters.type);
-      upcomingParams = upcomingParams.set('type', filters.type);
     }
     forkJoin({
       calendar: this.loadAllOccurrences(calendarParams),
-      upcoming: this.http.get<OccurrencePage>(`${environment.apiBaseUrl}/scheduling/occurrences`, {
-        params: upcomingParams,
-      }),
+      upcoming: this.loadAllOccurrences(upcomingParams),
     }).subscribe({
       next: ({ calendar, upcoming }) => {
         if (requestId !== this.occurrenceRequestId) return;
         this.calendarOccurrences.set(calendar);
-        this.upcoming.set(upcoming.items);
-        this.upcomingTotal.set(upcoming.total);
+        this.upcoming.set(upcoming);
         this.loading.set(false);
         this.focusRequestedOccurrence();
       },
@@ -852,59 +689,6 @@ export class SchedulingPage implements OnInit {
       account?.archived ||
       (value.type === 'transfer' && destination?.archived) ||
       (value.type !== 'transfer' && category?.archived),
-    );
-  }
-
-  private runOccurrenceAction(
-    occurrence: ExpectedOccurrence,
-    action: 'confirm' | 'postpone' | 'cancel',
-    body: Record<string, string | number>,
-    fallback: () => string,
-  ): void {
-    this.busyOccurrenceId.set(occurrence.id);
-    this.error.set(null);
-    this.actionNotice.set(null);
-    this.http
-      .post<ExpectedOccurrence | PostponeResult>(
-        `${environment.apiBaseUrl}/scheduling/occurrences/${occurrence.id}/${action}`,
-        body,
-      )
-      .subscribe({
-        next: (result) => {
-          this.busyOccurrenceId.set(null);
-          if (action === 'postpone' && 'series_shift_applied' in result) {
-            this.actionNotice.set(() =>
-              result.series_shift_applied
-                ? t('scheduling.seriesShiftedByP0FollowingEventsUpdated', {
-                    p0: signedDays(result.shift_days),
-                    p1: result.shifted_occurrences,
-                    p2: result.preserved_occurrences,
-                  })
-                : t('scheduling.onlyTheSelectedEventWasPostponed'),
-            );
-            this.loadSchedule();
-          } else {
-            this.loadOccurrences();
-          }
-        },
-        error: (error: unknown) => {
-          this.busyOccurrenceId.set(null);
-          this.error.set(() => apiErrorMessage(error, fallback));
-          if (this.isSchedulingConflict(error)) this.loadOccurrences();
-        },
-      });
-  }
-
-  private isSchedulingConflict(error: unknown): boolean {
-    if (!error || typeof error !== 'object' || !('error' in error)) return false;
-    const payload = error.error;
-    if (!payload || typeof payload !== 'object' || !('detail' in payload)) return false;
-    const detail = payload.detail;
-    return Boolean(
-      detail &&
-      typeof detail === 'object' &&
-      'code' in detail &&
-      detail.code === 'scheduling_conflict',
     );
   }
 
@@ -972,25 +756,6 @@ function positiveDecimal(value: string): boolean {
   const match = /^(\d{1,16})(?:\.(\d{1,4}))?$/.exec(normalized);
   if (!match) return false;
   return BigInt(match[1]) > 0n || BigInt(match[2] ?? '0') > 0n;
-}
-
-function daysBetween(from: string, to: string): number {
-  const left = parseIsoDate(from);
-  const right = parseIsoDate(to);
-  const leftUtc = Date.UTC(left.year, left.month - 1, left.day);
-  const rightUtc = Date.UTC(right.year, right.month - 1, right.day);
-  return Math.round((rightUtc - leftUtc) / 86_400_000);
-}
-
-function signedDays(days: number): string {
-  const absolute = Math.abs(days);
-  const text = plural(absolute, {
-    one: 'common.daysOne',
-    few: 'common.daysFew',
-    many: 'common.daysMany',
-    other: 'common.daysOther',
-  });
-  return `${days > 0 ? '+' : days < 0 ? '-' : ''}${text}`;
 }
 
 function calendarGridRange(month: string): { start: string; end: string } {

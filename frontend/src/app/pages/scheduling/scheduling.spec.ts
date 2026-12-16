@@ -57,7 +57,7 @@ const RULE = {
 interface SchedulingHarness {
   accounts: { set(value: object[]): void };
   categories: { set(value: object[]): void };
-  confirmationForm: FormGroup;
+
   ruleForm: FormGroup;
   canSaveRule(): boolean;
   submitRule(): void;
@@ -106,7 +106,7 @@ describe('SchedulingPage recurrence editor', () => {
     flushInitial([], [{ ...RULE, series_shift_days: days }]);
     language.set('en');
     fixture.detectChanges();
-    expect(fixture.nativeElement.textContent).toContain('current shift ' + en);
+    expect(fixture.nativeElement.textContent).toContain('Series shift ' + en);
     const edit = [...fixture.nativeElement.querySelectorAll('button')].find(
       (b: HTMLButtonElement) => b.textContent.trim() === 'Edit',
     ) as HTMLButtonElement;
@@ -123,6 +123,7 @@ describe('SchedulingPage recurrence editor', () => {
   });
 
   it('submits selected weekdays, interval and a normalized decimal amount', () => {
+    flushInitial([]);
     const page = fixture.componentInstance as unknown as SchedulingHarness;
     page.accounts.set([{ id: 'account-1', name: 'Main', archived: false }]);
     page.categories.set([
@@ -162,8 +163,9 @@ describe('SchedulingPage recurrence editor', () => {
     expect(request.request.body.interval).toBe(2);
     expect(request.request.body.weekdays).toEqual([1, 5]);
     expect(request.request.body.amount).toBe('12.75');
-    request.flush({});
-    http.expectOne('/api/v1/scheduling/rules').flush([]);
+    request.flush(RULE);
+    http.expectOne('/api/v1/scheduling/rules').flush([RULE]);
+    flushOccurrenceRequests([]);
   });
 
   it('rejects a weekly rule without days and a zero amount', () => {
@@ -231,7 +233,7 @@ describe('SchedulingPage recurrence editor', () => {
     expect(day.textContent).toContain('-12,50 ₽');
     expect(day.textContent).toContain('Просрочено · 1');
     expect(day.textContent).not.toContain('Интернет');
-    expect(fixture.nativeElement.querySelector('.upcoming-item.overdue')).not.toBeNull();
+    expect(fixture.nativeElement.querySelector('.backlog .entry')).not.toBeNull();
   });
 
   it('opens every event for a day and routes a recurring occurrence to confirmation editing', () => {
@@ -257,6 +259,8 @@ describe('SchedulingPage recurrence editor', () => {
     (
       fixture.nativeElement.querySelector('.calendar-day-dialog-button') as HTMLButtonElement
     ).click();
+    fixture.detectChanges();
+    click('.editor .extra button');
     expect(navigate).toHaveBeenCalledWith(['/operations'], {
       queryParams: { occurrence: 'occurrence-1' },
     });
@@ -356,17 +360,16 @@ describe('SchedulingPage recurrence editor', () => {
 
   it('keeps a chosen past date after rejection and blocks a future fact', () => {
     flushInitial([{ ...OCCURRENCE, source_kind: 'one_off', rule_id: null }]);
-    const input = fixture.nativeElement.querySelector(
-      '#confirm-date-occurrence-1',
-    ) as HTMLInputElement;
+    openFact();
+    const input = fixture.nativeElement.querySelector('#plan-date') as HTMLInputElement;
     expect(input.value).toBe('2026-08-10');
-    setValue('#confirm-date-occurrence-1', '2099-01-01');
+    setValue('#plan-date', '2099-01-01');
     const button = [...fixture.nativeElement.querySelectorAll('button')].find(
-      (b: HTMLButtonElement) => b.textContent.trim() === 'Подтвердить',
+      (b: HTMLButtonElement) => b.classList.contains('save-edit'),
     ) as HTMLButtonElement;
     expect(button.disabled).toBe(true);
     http.expectNone('/api/v1/scheduling/occurrences/occurrence-1/confirm');
-    setValue('#confirm-date-occurrence-1', '2026-08-09');
+    setValue('#plan-date', '2026-08-09');
     button.click();
     const request = http.expectOne('/api/v1/scheduling/occurrences/occurrence-1/confirm');
     expect(request.request.body.occurred_on).toBe('2026-08-09');
@@ -380,10 +383,8 @@ describe('SchedulingPage recurrence editor', () => {
 
   it('quick confirmation posts the occurrence version and refreshes both views', () => {
     flushInitial([OCCURRENCE]);
-    const confirm = [...fixture.nativeElement.querySelectorAll('button')].find(
-      (button: HTMLButtonElement) => button.textContent.trim() === 'Подтвердить',
-    ) as HTMLButtonElement;
-    confirm.click();
+    openFact();
+    click('.save-edit');
     const request = http.expectOne('/api/v1/scheduling/occurrences/occurrence-1/confirm');
     expect(request.request.body).toEqual({
       version: 1,
@@ -396,20 +397,17 @@ describe('SchedulingPage recurrence editor', () => {
 
   it('allows correcting only the confirmed occurrence amount', () => {
     flushInitial([OCCURRENCE]);
-    expect(fixture.nativeElement.querySelector('#confirm-amount-occurrence-1')).toBeNull();
-    clickButton('Изменить');
-    expect(
-      (fixture.nativeElement.querySelector('#confirm-amount-occurrence-1') as HTMLInputElement)
-        .value,
-    ).toBe('12,50');
-    setValue('#confirm-amount-occurrence-1', '12000 + 345,75');
-    const amountInput = fixture.nativeElement.querySelector(
-      '#confirm-amount-occurrence-1',
-    ) as HTMLInputElement;
+    expect(fixture.nativeElement.querySelector('#plan-amount')).toBeNull();
+    openFact();
+    expect((fixture.nativeElement.querySelector('#plan-amount') as HTMLInputElement).value).toBe(
+      '12,50',
+    );
+    setValue('#plan-amount', '12000 + 345,75');
+    const amountInput = fixture.nativeElement.querySelector('#plan-amount') as HTMLInputElement;
     amountInput.dispatchEvent(new Event('blur'));
     fixture.detectChanges();
     expect(amountInput.value).toBe('12 345,75');
-    clickButton('Подтвердить');
+    click('.save-edit');
     const request = http.expectOne('/api/v1/scheduling/occurrences/occurrence-1/confirm');
     expect(request.request.body).toEqual({
       version: 1,
@@ -422,21 +420,16 @@ describe('SchedulingPage recurrence editor', () => {
 
   it('keeps a partial confirmation amount while the field is being edited', () => {
     flushInitial([OCCURRENCE]);
-    clickButton('Изменить');
-    const amountInput = fixture.nativeElement.querySelector(
-      '#confirm-amount-occurrence-1',
-    ) as HTMLInputElement;
+    openFact();
+    const amountInput = fixture.nativeElement.querySelector('#plan-amount') as HTMLInputElement;
 
     amountInput.focus();
-    setValue('#confirm-amount-occurrence-1', '12,');
+    setValue('#plan-amount', '12,');
     fixture.detectChanges();
 
     expect(amountInput.value).toBe('12,');
-    expect(
-      (fixture.componentInstance as unknown as SchedulingHarness).confirmationForm.controls[
-        'amount'
-      ].value,
-    ).toBe('12,');
+    click('.save-edit');
+    http.expectNone('/api/v1/scheduling/occurrences/occurrence-1/confirm');
   });
 
   it('shows one exact signed total for a busy day and exposes every occurrence on demand', () => {
@@ -502,14 +495,15 @@ describe('SchedulingPage recurrence editor', () => {
   it('groups attention items by due date without repeating the date', () => {
     flushInitial([OCCURRENCE, { ...OCCURRENCE, id: 'occurrence-2', description: 'Телефон' }]);
 
-    expect(fixture.nativeElement.querySelectorAll('.upcoming-date-group')).toHaveLength(1);
-    expect(fixture.nativeElement.querySelectorAll('.upcoming-date-heading time')).toHaveLength(1);
-    expect(fixture.nativeElement.querySelectorAll('.upcoming-item')).toHaveLength(2);
+    expect(fixture.nativeElement.querySelectorAll('.days')).toHaveLength(1);
+    expect(fixture.nativeElement.querySelectorAll('.days button')).toHaveLength(1);
+    expect(fixture.nativeElement.querySelectorAll('.backlog .entry')).toHaveLength(2);
   });
 
   it('explains and submits an enabled series shift with the rule version', () => {
     flushInitial([OCCURRENCE], [RULE]);
-    setValue('#postpone-occurrence-1', '2026-08-14');
+    click('.move');
+    setValue('#plan-date', '2026-08-14');
     expect(fixture.nativeElement.textContent).toContain(
       'следующие нетронутые события сдвинутся на +4 дня.',
     );
@@ -543,8 +537,9 @@ describe('SchedulingPage recurrence editor', () => {
 
   it('does not couple a single-occurrence postpone to the rule version', () => {
     flushInitial([OCCURRENCE], [{ ...RULE, shift_future_on_postpone: false }]);
-    setValue('#postpone-occurrence-1', '2026-08-14');
-    clickButton('Перенести');
+    click('.move');
+    setValue('#plan-date', '2026-08-14');
+    click('.save-edit');
     const request = http.expectOne('/api/v1/scheduling/occurrences/occurrence-1/postpone');
     expect(request.request.body).toEqual({ version: 1, due_on: '2026-08-14' });
     request.flush({
@@ -594,6 +589,7 @@ describe('SchedulingPage recurrence editor', () => {
       },
     ]);
 
+    openFact();
     expect(fixture.nativeElement.textContent).toContain(
       'После перевода сумма распределится по процентам активных фондов.',
     );
@@ -603,7 +599,7 @@ describe('SchedulingPage recurrence editor', () => {
     expect(action).toBeDefined();
   });
 
-  it('loads every calendar page and reports the limited upcoming total honestly', () => {
+  it('loads every page of the grid and keeps today visible beyond the first backlog page', () => {
     fixture.detectChanges();
     flushMaterializationAndReferences();
     const firstPage = http.expectOne(
@@ -632,11 +628,19 @@ describe('SchedulingPage recurrence editor', () => {
           request.url === '/api/v1/scheduling/occurrences' &&
           request.params.getAll('status')?.length === 2,
       )
-      .flush({ items: [OCCURRENCE], page: 1, page_size: 12, total: 31 });
+      .flush({ items: [OCCURRENCE], page: 1, page_size: 1, total: 2 });
+    http
+      .expectOne((req) => req.params.get('page') === '2' && req.params.has('status'))
+      .flush({
+        items: [{ ...OCCURRENCE, id: 'today', overdue: false, due_on: '2026-08-11' }],
+        page: 2,
+        page_size: 1,
+        total: 2,
+      });
     fixture.detectChanges();
     expect(fixture.nativeElement.querySelectorAll('.calendar-day-summary')).toHaveLength(2);
-    expect(fixture.nativeElement.textContent).toContain('1 из 31');
-    expect(fixture.nativeElement.textContent).toContain('Показаны первые 1 событий');
+    expect(fixture.nativeElement.querySelectorAll('.today .due')).toHaveLength(1);
+    expect(fixture.nativeElement.querySelectorAll('.backlog .entry')).toHaveLength(1);
   });
 
   it('links a confirmed calendar snapshot to its exact actual operation', () => {
@@ -743,6 +747,96 @@ describe('SchedulingPage recurrence editor', () => {
     );
   });
 
+  function click(selector: string) {
+    fixture.nativeElement.querySelector(selector).click();
+    fixture.detectChanges();
+  }
+  function openFact() {
+    click('.edit-row');
+    click('.mode button:last-child');
+  }
+  it('reviews exact versions across days, keeps selection on back and isolates a single row', () => {
+    flushInitial([{ ...OCCURRENCE, id: 'earlier', due_on: '2026-08-09', version: 7 }, OCCURRENCE]);
+    click('.bulk input');
+    click('.days button:last-child');
+    click('.choose input');
+    click('.quick');
+    expect(fixture.nativeElement.querySelectorAll('.check-row')).toHaveLength(1);
+    click('.final .secondary');
+    click('.inspect');
+    expect(fixture.nativeElement.querySelectorAll('.check-row')).toHaveLength(2);
+    click('.apply');
+    const req = http.expectOne('/api/v1/scheduling/occurrences/cancel-overdue');
+    expect(req.request.body).toEqual({
+      items: [
+        { id: 'earlier', version: 7 },
+        { id: 'occurrence-1', version: 1 },
+      ],
+    });
+    req.flush(null, { status: 204, statusText: 'No Content' });
+    flushOccurrenceRequests([]);
+    expect(fixture.nativeElement.querySelector('.backlog .days')).toBeNull();
+  });
+  it('clears a stale cancellation review without automatically retrying', () => {
+    flushInitial([OCCURRENCE]);
+    click('.bulk input');
+    click('.inspect');
+    click('.apply');
+    http
+      .expectOne('/api/v1/scheduling/occurrences/cancel-overdue')
+      .flush({ detail: { code: 'scheduling_conflict' } }, { status: 409, statusText: 'Conflict' });
+    http.expectOne('/api/v1/scheduling/rules').flush([]);
+    flushOccurrenceRequests([{ ...OCCURRENCE, version: 2 }]);
+    expect(fixture.nativeElement.querySelector('.choose input').checked).toBe(false);
+    expect(fixture.nativeElement.querySelector('.apply')).toBeNull();
+  });
+  it('changes the planned amount without a posting or a series shift', () => {
+    flushInitial([OCCURRENCE], [RULE]);
+    click('.choose input');
+    click('.edit-row');
+    setValue('#plan-amount', '199,6701');
+    click('.save-edit');
+    const req = http.expectOne('/api/v1/scheduling/occurrences/occurrence-1/postpone');
+    expect(req.request.body).toEqual({ version: 1, due_on: OCCURRENCE.due_on, amount: '199.6701' });
+    req.flush({ ...OCCURRENCE, version: 2, series_shift_applied: false });
+    http.expectOne('/api/v1/scheduling/rules').flush([RULE]);
+    flushOccurrenceRequests([{ ...OCCURRENCE, version: 2, amount: '199.6701' }]);
+    expect(fixture.nativeElement.querySelector('.choose input').checked).toBe(false);
+  });
+  it('separates ended and disabled rules and restores the flat page after grouping', () => {
+    flushInitial(
+      [],
+      [
+        ...Array.from({ length: 8 }, (_, i) => ({
+          ...RULE,
+          id: 'r' + i,
+          description: 'ABC ' + i,
+          frequency: i === 7 ? 'daily' : 'monthly',
+          end_on: '2026-08-11',
+        })),
+        { ...RULE, id: 'off', active: false },
+        { ...RULE, id: 'past', end_on: '2026-08-10' },
+      ],
+    );
+    const rows = () => fixture.nativeElement.querySelectorAll('.rule-row');
+    expect(rows()).toHaveLength(6);
+    click('.pager button:last-child');
+    expect(rows()).toHaveLength(2);
+    click('.frequency-switch');
+    expect(rows()).toHaveLength(6);
+    click('.frequencies button:last-child');
+    expect(rows()).toHaveLength(1);
+    click('.frequency-switch');
+    expect(rows()).toHaveLength(2);
+    setValue('.search input', 'abc 3');
+    expect(rows()).toHaveLength(1);
+    click('.tabs button:nth-child(2)');
+    expect(rows()).toHaveLength(0);
+    setValue('.search input', '');
+    expect(rows()[0].dataset.rule).toBe('off');
+    click('.tabs button:last-child');
+    expect(rows()[0].dataset.rule).toBe('past');
+  });
   function flushInitial(occurrences: object[], rules: object[] = []): void {
     fixture.detectChanges();
     flushMaterializationAndReferences(rules);

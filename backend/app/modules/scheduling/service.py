@@ -274,7 +274,10 @@ def _lock_series_shift_candidates(
                 ExpectedOccurrence.rule_id == rule_id,
                 ExpectedOccurrence.scheduled_on > after_scheduled_on,
                 or_(
-                    ExpectedOccurrence.status == OccurrenceStatus.PENDING,
+                    and_(
+                        ExpectedOccurrence.status == OccurrenceStatus.PENDING,
+                        ExpectedOccurrence.manually_modified.is_(False),
+                    ),
                     and_(
                         ExpectedOccurrence.status == OccurrenceStatus.CANCELLED,
                         ExpectedOccurrence.manually_modified.is_(False),
@@ -778,6 +781,7 @@ def postpone_occurrence(
     due_on: date,
     expected_version: int,
     expected_rule_version: int | None = None,
+    amount: Decimal | None = None,
     today: date | None = None,
 ) -> OccurrencePostponeResponse:
     source_kind, rule_id = session.execute(
@@ -789,11 +793,12 @@ def postpone_occurrence(
         occurrence = _get_occurrence(session, occurrence_id, lock=True)
         if occurrence.version != expected_version:
             raise SchedulingConflictError
-        if (
-            occurrence.status not in {OccurrenceStatus.PENDING, OccurrenceStatus.POSTPONED}
-            or occurrence.due_on == due_on
+        if occurrence.status not in {OccurrenceStatus.PENDING, OccurrenceStatus.POSTPONED} or (
+            occurrence.due_on == due_on and amount in (None, occurrence.amount)
         ):
             raise InvalidOccurrenceTransitionError
+        if amount is not None:
+            occurrence.amount = amount
         occurrence.scheduled_on = due_on
         occurrence.due_on = due_on
         occurrence.status = OccurrenceStatus.PENDING
@@ -813,23 +818,23 @@ def postpone_occurrence(
     if rule_id is None:
         raise ExpectedOccurrenceNotFoundError
     rule = _get_rule(session, rule_id, lock=True)
-    if rule.shift_future_on_postpone and (
-        expected_rule_version is None or rule.version != expected_rule_version
-    ):
-        raise SchedulingConflictError
     occurrence = _get_occurrence(session, occurrence_id, lock=True)
     if occurrence.rule_id != rule.id:
         raise ExpectedOccurrenceNotFoundError
     if occurrence.version != expected_version:
         raise SchedulingConflictError
-    if (
-        occurrence.status not in {OccurrenceStatus.PENDING, OccurrenceStatus.POSTPONED}
-        or occurrence.due_on == due_on
+    if occurrence.status not in {OccurrenceStatus.PENDING, OccurrenceStatus.POSTPONED} or (
+        occurrence.due_on == due_on and amount in (None, occurrence.amount)
     ):
         raise InvalidOccurrenceTransitionError
     shift_days = (due_on - occurrence.due_on).days
-    occurrence.due_on = due_on
-    occurrence.status = OccurrenceStatus.POSTPONED
+    if shift_days and rule.shift_future_on_postpone and rule.version != expected_rule_version:
+        raise SchedulingConflictError
+    if amount is not None:
+        occurrence.amount = amount
+    if shift_days:
+        occurrence.due_on = due_on
+        occurrence.status = OccurrenceStatus.POSTPONED
     occurrence.manually_modified = True
     occurrence.series_shift_days += shift_days
     occurrence.version += 1
@@ -837,7 +842,8 @@ def postpone_occurrence(
     occurrence.updated_at = now
     shifted_occurrences = 0
     preserved_occurrences = 0
-    if rule.shift_future_on_postpone:
+    apply_shift = bool(shift_days and rule.shift_future_on_postpone)
+    if apply_shift:
         siblings = _lock_series_shift_candidates(
             session,
             rule.id,
@@ -881,7 +887,7 @@ def postpone_occurrence(
     response = _occurrence_response(session, occurrence, today=today or _today(session))
     return OccurrencePostponeResponse(
         **response.model_dump(),
-        series_shift_applied=rule.shift_future_on_postpone,
+        series_shift_applied=apply_shift,
         shift_days=shift_days,
         shifted_occurrences=shifted_occurrences,
         preserved_occurrences=preserved_occurrences,
@@ -900,10 +906,41 @@ def cancel_occurrence(
         raise SchedulingConflictError
     if occurrence.status not in {OccurrenceStatus.PENDING, OccurrenceStatus.POSTPONED}:
         raise InvalidOccurrenceTransitionError
+    _cancel_locked(occurrence)
+    session.flush()
+    return _occurrence_response(session, occurrence, today=resolved_today)
+
+
+def _cancel_locked(occurrence: ExpectedOccurrence) -> None:
     occurrence.status = OccurrenceStatus.CANCELLED
     occurrence.due_on = _shift_date(occurrence.scheduled_on, occurrence.series_shift_days)
     occurrence.manually_modified = True
     occurrence.version += 1
     occurrence.updated_at = datetime.now(UTC)
+
+
+def cancel_overdue(session: Session, versions: dict[UUID, int]) -> None:
+    """Validate the exact selection under lock before changing any occurrence."""
+    today = _today(session)
+    # Other commands lock in different orders. A busy row invalidates this entire review.
+    rows = session.scalars(
+        select(ExpectedOccurrence)
+        .where(ExpectedOccurrence.id.in_(versions))
+        .order_by(ExpectedOccurrence.id)
+        .with_for_update(skip_locked=True)
+        .execution_options(populate_existing=True)
+    ).all()
+    if (
+        not versions
+        or len(rows) != len(versions)
+        or any(
+            row.version != versions[row.id]
+            or row.due_on >= today
+            or row.status not in {OccurrenceStatus.PENDING, OccurrenceStatus.POSTPONED}
+            for row in rows
+        )
+    ):
+        raise SchedulingConflictError
+    for row in rows:
+        _cancel_locked(row)
     session.flush()
-    return _occurrence_response(session, occurrence, today=resolved_today)

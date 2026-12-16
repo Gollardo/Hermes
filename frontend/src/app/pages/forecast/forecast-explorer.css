@@ -1,0 +1,205 @@
+.safe-spend-summary {
+  display: grid;
+  grid-template-columns: 1fr 1.55fr 1fr;
+  gap: 0.75rem;
+}
+.safe-spend-summary .kpi-card {
+  align-content: start;
+  min-height: 0;
+  overflow-wrap: anywhere;
+}
+.safe-spend-summary .safe-spend-card {
+  grid-template-columns: 1fr;
+}
+.chart-panel {
+  container-type: inline-size;
+}
+.explorer {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(20rem, 32%);
+  gap: 1rem;
+  align-items: start;
+}
+.graph,
+.day-detail,
+.day-nav select {
+  min-width: 0;
+}
+.chart-context small,
+.day-links small {
+  color: var(--muted);
+  font-size: 0.76rem;
+}
+.chart-canvas,
+.forecast-chart,
+.y-axis-scale {
+  height: var(--plot-height);
+}
+.chart-frame {
+  --plot-height: 20rem;
+  grid-template-columns: minmax(5rem, max-content) minmax(0, 1fr);
+}
+.chart-point::before {
+  content: '';
+  position: absolute;
+  left: 50%;
+  width: var(--hit);
+  height: calc(var(--plot-height) * 0.74);
+  top: calc(50% + var(--plot-height) * (0.08 - var(--y) * 0.01));
+  transform: translateX(-50%);
+}
+.chart-point:hover,
+.chart-point:focus-visible {
+  transform: translate(-50%, -50%);
+}
+.cursor {
+  position: absolute;
+  top: 8%;
+  height: 74%;
+  border-left: 1px dashed var(--accent);
+  pointer-events: none;
+}
+.zoom,
+.day-nav,
+.day-links,
+.reading,
+.minimum-link {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  justify-content: space-between;
+  margin-top: 0.65rem;
+}
+.zoom,
+.day-links,
+.minimum-link {
+  flex-wrap: wrap;
+}
+.zoom {
+  justify-content: flex-start;
+}
+.zoom button,
+.day-links button,
+.day-nav button {
+  min-height: 2.25rem;
+  font-size: 0.8rem;
+  padding: 0.4rem 0.6rem;
+}
+.zoom button[aria-pressed='true'] {
+  background: var(--accent);
+  color: white;
+  border-color: var(--accent);
+}
+.minimum-link {
+  width: 100%;
+  background: var(--surface-accent);
+  border: 1px solid var(--line);
+  padding: 0.7rem;
+  font-size: 0.87rem;
+}
+.day-nav {
+  margin-top: 0;
+}
+.day-nav button {
+  font-size: 1.25rem;
+  min-width: 2.2rem;
+}
+.day-nav select {
+  width: auto;
+  flex: auto;
+  font-weight: 650;
+  padding: 0.45rem;
+  font-size: 0.9rem;
+}
+.day-detail .day-detail-heading {
+  margin: 1rem 0;
+}
+.day-detail h3 {
+  font-size: 1.45rem;
+  overflow-wrap: anywhere;
+  font-variant-numeric: tabular-nums;
+  margin-top: 0.25rem;
+}
+.reading {
+  font-size: 0.85rem;
+}
+.reading span {
+  color: var(--muted);
+}
+.event-list {
+  max-height: 15rem;
+  overflow-y: auto;
+}
+.event-row {
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 0.4rem;
+  overflow-wrap: anywhere;
+}
+.event-row .event-type {
+  display: none;
+}
+.event-row .event-link {
+  grid-column: 1/-1;
+  justify-self: start;
+}
+@container (max-width:56rem) {
+  .explorer {
+    grid-template-columns: 1fr;
+    gap: 0;
+  }
+  .chart-frame {
+    --plot-height: 16rem;
+  }
+}
+@media (max-width: 60rem) {
+  .safe-spend-summary {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .safe-spend-summary .safe-spend-card {
+    grid-column: 1/-1;
+    grid-row: 1;
+  }
+}
+@media (max-width: 38rem) {
+  .safe-spend-summary .kpi-card strong {
+    font-size: 1rem;
+  }
+  .safe-spend-summary .kpi-card {
+    padding: 0.65rem;
+  }
+  .chart-frame {
+    grid-template-columns: 4.8rem minmax(0, 1fr);
+  }
+  .day-nav select {
+    padding: 0.4rem 0.2rem;
+  }
+  .chart-context small {
+    display: none;
+  }
+}
+
+.dense .chart-point:not(.selected-point, .minimum-point, :focus-visible) {
+  opacity: 0;
+  width: 1px;
+  height: 1px;
+  border: 0;
+}
+.day-text {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+.daily-trace {
+  pointer-events: none;
+}
+@container (min-width:56.01rem) {
+  .daily-trace small,
+  .daily-trace b {
+    display: none;
+  }
+}
+.day-detail .event-list {
+  overscroll-behavior: contain;
+}

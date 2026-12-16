@@ -2,7 +2,7 @@
 
 ## Owner-confirmed behavior
 
-Forecast horizons are two weeks, month, quarter, half-year and year. A forecast
+Forecast horizons are two weeks, one month, two months, one quarter, half a year and one year. A forecast
 can target one account or all accounts combined. The implemented inputs through
 `0.5.0` are:
 
@@ -86,7 +86,7 @@ same snapshot, scope, horizon, currency and ordering rules.
 - Events are ordered by `(due_on, occurrence_id)`, grouped by date, and applied
   as one deterministic daily closing balance. The minimum and first negative
   date use these closing balances, not an invented intraday order.
-- Week, month, quarter and half-year responses contain one closing point for
+- Two-week, one-month, two-month, quarterly and half-year responses contain one closing point for
   every calendar date in the inclusive horizon, including dates without
   events. A year response uses monthly intervals: the first and last may be
   partial months, while intermediate points close on calendar month-end.
@@ -102,8 +102,11 @@ same snapshot, scope, horizon, currency and ordering rules.
   amount assigned to funds and reserve from destination and combined free
   balances, while the source still shows the full physical outflow. The transfer remains in the
   explanation for that date.
-- Two weeks ends at `today + 14 days`; month, quarter, half-year and year preserve the
+- Two weeks ends at `today + 14 days`; one month, two months, a quarter, half a year and a year preserve the
   day of month where possible and clamp to the target month's last day.
+  Both balance and fund endpoints accept `two_months`. Zooming into a calendar
+  month is a client-side view of the same snapshot. It preserves full-period
+  risk dates, minimum, safe spending, fund calculations and closing totals.
 - All current account identities, including archived accounts, participate in
   the combined balance because their ledger history still contains physical
   money. A selected archived account can still be inspected.

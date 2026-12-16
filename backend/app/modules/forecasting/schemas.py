@@ -17,6 +17,7 @@ class ForecastScope(StrEnum):
 class ForecastHorizon(StrEnum):
     TWO_WEEKS = "two_weeks"
     MONTH = "month"
+    TWO_MONTHS = "two_months"
     QUARTER = "quarter"
     HALF_YEAR = "half_year"
     YEAR = "year"

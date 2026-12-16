@@ -1,5 +1,21 @@
 # Forecast
 
+## Daily balance explorer — 2026-12-16
+
+The selected stepped chart holds each closing balance until the next day's
+change. Hover previews the day. Clicking pins it and leaving a preview restores
+the pinned date. Keyboard arrows, the date controls and event links use the
+same selection. Quiet days remain selectable. The detail shows opening, net
+change, close and contributing entries without inferring intraday order.
+
+Two, three and six months start with a continuous daily overview. Month buttons
+zoom into the intersection with the horizon, including partial months. If the
+selection lies elsewhere, zoom selects the first lowest close in that month.
+Changing the month in the date picker preserves the day when available and
+otherwise clamps to the visible dates. A jump to the full-period minimum or
+next event follows the date across zoom boundaries. Back restores the previous
+date and zoom. The year retains monthly aggregation and exact risk drill-down.
+
 ## Shareable scope — 2026-10-21
 
 Account, horizon and free-or-total balance mode are represented in validated query parameters.
@@ -46,7 +62,7 @@ its own sake.
 ## Primary user jobs
 
 - choose one account or a compatible combined scope;
-- choose a horizon: two weeks, month, quarter, half-year, or year;
+- choose a horizon: two weeks, one or two months, one quarter, half a year, or one year;
 - see starting and ending projected balance;
 - find the minimum balance and first possible negative date;
 - reveal events influencing a chart point;
@@ -82,7 +98,7 @@ its own sake.
 ## Implemented composition
 
 1. One row for account scope, horizon, and free/all-money mode.
-2. Safe spend above the plot; minimum, period end and net flow below the plot.
+2. Current balance, safe spend and period end above the plot. The minimum links to its day below the plot.
    Cash gap is not duplicated in another KPI card.
 3. The primary chart with an actual starting point, forecast line, a labelled
    zero boundary where relevant, and a labelled minimum-balance-buffer boundary
@@ -240,7 +256,7 @@ unavailable source and offers retry; actual balance may appear separately.
   limits density; first and last labels align inward. Without ResizeObserver,
   the scale falls back to at most two endpoint labels. Point selection happens
   directly on the chart and reveals an explanation below.
-- Two weeks, month, quarter, and half-year show a point for each day; year groups
+- Two weeks, one or two months, one quarter and half a year show a point for each day; year groups
   by calendar month. Points and labels thin within a responsive chart viewport;
   the chart has no internal scrolling.
 - Mouse hover or keyboard focus shows closing balance calculated from exact data

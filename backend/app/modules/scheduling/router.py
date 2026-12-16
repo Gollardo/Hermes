@@ -20,6 +20,7 @@ from app.modules.operations.contracts import (
 )
 from app.modules.scheduling.models import OccurrenceSourceKind, OccurrenceStatus
 from app.modules.scheduling.schemas import (
+    CancelOverdueRequest,
     ExpectedOccurrenceResponse,
     MaterializationResponse,
     OccurrenceConfirmRequest,
@@ -39,6 +40,7 @@ from app.modules.scheduling.service import (
     RecurringRuleNotFoundError,
     SchedulingConflictError,
     cancel_occurrence,
+    cancel_overdue,
     create_one_off_plan,
     create_rule,
     get_occurrence_response,
@@ -266,6 +268,7 @@ def postpone(
             due_on=payload.due_on,
             expected_version=payload.version,
             expected_rule_version=payload.rule_version,
+            amount=payload.amount,
         )
     except (
         ExpectedOccurrenceNotFoundError,
@@ -289,3 +292,11 @@ def cancel(
     ) as error:
         _raise_domain_error(error)
         raise AssertionError from error
+
+
+@write_router.post("/occurrences/cancel-overdue", status_code=status.HTTP_204_NO_CONTENT)
+def cancel_selected_overdue(payload: CancelOverdueRequest, session: DatabaseSession) -> None:
+    try:
+        cancel_overdue(session, {item.id: item.version for item in payload.items})
+    except SchedulingConflictError as error:
+        _raise_domain_error(error)

@@ -97,6 +97,11 @@
     }
 
     <section class="safe-spend-summary" [attr.aria-label]="t('forecast.keyForecastFigures')">
+      <article class="kpi-card">
+        <span class="kpi-label">{{ t('forecast.now') }}</span>
+        <strong>{{ vm.metrics.currentBalance | money }} {{ baseCurrency() }}</strong
+        ><small>{{ vm.dataset.from_on | textDate }}</small>
+      </article>
       <article class="kpi-card safe-spend-card">
         <span class="kpi-label"> {{ t('forecast.availableToSpendNow') }} </span>
         <strong>{{ vm.metrics.safeToSpend | money }} {{ baseCurrency() }}</strong>
@@ -126,8 +131,14 @@
           <a routerLink="/settings">{{ t('forecast.changeBuffer') }}</a>
         </p>
       </article>
+      <article class="kpi-card">
+        <span class="kpi-label"> {{ t('forecast.balanceAtPeriodEnd') }} </span>
+        <strong [class.negative]="isNegative(vm.metrics.forecastEndBalance)">
+          {{ vm.metrics.forecastEndBalance | money }} {{ baseCurrency() }}
+        </strong>
+        <small>{{ vm.dataset.through_on | textDate }}</small>
+      </article>
     </section>
-
     <div class="forecast-layout">
       <div class="forecast-main">
         <section class="panel chart-panel" aria-labelledby="chart-title">
@@ -143,13 +154,425 @@
             </div>
             <div class="chart-context" [attr.aria-label]="t('forecast.chartContext')">
               <span class="status-pill">{{ balanceModeLabel(vm.dataset.balance_mode) }}</span>
-              <span class="starting-balance">
-                {{ t('forecast.now') }}
-                <b>{{ vm.metrics.currentBalance | money }} {{ baseCurrency() }}</b>
-              </span>
+              @if (vm.dataset.granularity === 'day') {
+                <small>{{
+                  t(hoveredPointIndex() !== null ? 'forecast.pin' : 'forecast.pick')
+                }}</small>
+              }
             </div>
           </div>
 
+          @if (!hasFutureEvents()) {
+            <p class="no-events-note" role="status">
+              {{ t('forecast.thereAreNoKnownPlannedEventsThe') }}
+            </p>
+          }
+
+          <div class="explorer">
+            <div class="graph">
+              <div class="chart-frame">
+                <div class="y-axis-scale" aria-hidden="true">
+                  @for (tick of yTicks(); track tick.y) {
+                    <span [style.top.%]="tick.y">
+                      {{ tick.label }} <small>{{ baseCurrency() }}</small>
+                    </span>
+                  }
+                </div>
+                <div class="chart-viewport">
+                  <div
+                    class="chart-canvas"
+                    [class.dense]="plot().length > 45"
+                    #chartCanvas
+                    [appChartMotion]="chartMotionKey(vm.dataset)"
+                  >
+                    <svg
+                      class="forecast-chart"
+                      viewBox="0 0 100 100"
+                      preserveAspectRatio="none"
+                      role="img"
+                      [attr.aria-label]="chartAriaLabel(vm)"
+                    >
+                      <defs>
+                        <linearGradient id="forecast-area-gradient" x1="0" y1="0" x2="0" y2="1">
+                          <stop offset="0%" stop-color="var(--accent)" stop-opacity="0.12" />
+                          <stop offset="100%" stop-color="var(--accent)" stop-opacity="0" />
+                        </linearGradient>
+                      </defs>
+                      <polygon class="forecast-area" [attr.points]="areaPoints()" />
+                      @if (showNegativeZone()) {
+                        <rect
+                          class="negative-zone"
+                          x="11"
+                          [attr.y]="zeroY()"
+                          width="86"
+                          [attr.height]="78 - zeroY()"
+                        />
+                      }
+                      @for (tick of yTicks(); track tick.y) {
+                        <line
+                          class="grid-line"
+                          x1="11"
+                          [attr.y1]="tick.y"
+                          x2="97"
+                          [attr.y2]="tick.y"
+                        />
+                      }
+                      @if (showZeroBoundary()) {
+                        <line
+                          class="zero-line"
+                          x1="11"
+                          [attr.y1]="zeroY()"
+                          x2="97"
+                          [attr.y2]="zeroY()"
+                        />
+                      }
+                      @if (showBufferBoundary()) {
+                        <line
+                          class="buffer-line"
+                          x1="11"
+                          [attr.y1]="bufferY()"
+                          x2="97"
+                          [attr.y2]="bufferY()"
+                        />
+                      }
+                      <g class="forecast-line">
+                        @for (line of plotSegments(); track line.key) {
+                          <line
+                            class="forecast-segment"
+                            [class.risk-segment]="line.risk"
+                            [attr.x1]="line.x1"
+                            [attr.y1]="line.y1"
+                            [attr.x2]="line.x2"
+                            [attr.y2]="line.y2"
+                          />
+                        }
+                      </g>
+                    </svg>
+
+                    @if (!zoom() && startingPlotPoint(); as startingPoint) {
+                      <span
+                        class="actual-start-marker"
+                        [class.risk]="startingPoint.numericBalance < 0"
+                        [style.left.%]="startingPoint.x"
+                        [style.top.%]="startingPoint.y"
+                        aria-hidden="true"
+                      >
+                        <span> {{ t('forecast.now') }} </span>
+                      </span>
+                    }
+
+                    @if (showZeroBoundary()) {
+                      <span class="zero-caption" [style.top.%]="zeroY()" aria-hidden="true">
+                        {{ '0' | money }} {{ baseCurrency() }}
+                      </span>
+                    }
+                    @if (showBufferBoundary()) {
+                      <span class="buffer-caption" [style.top.%]="bufferY()" aria-hidden="true">
+                        {{ t('forecast.minimumBalanceBuffer') }} ·
+                        {{ vm.metrics.minimumBalanceBuffer | money }} {{ baseCurrency() }}
+                      </span>
+                    }
+
+                    @for (point of plot(); track point.on) {
+                      @let index = point.index;
+                      <button
+                        type="button"
+                        class="chart-point"
+                        [class.event-point]="point.events.length > 0"
+                        [class.selected-point]="shownIndex() === index"
+                        [class.minimum-point]="vm.minimumPointIndex === index"
+                        [class.risk-point]="point.numericBalance < 0"
+                        [style.left.%]="point.x"
+                        [style.top.%]="point.y"
+                        [style.--hit.px]="hitSize()"
+                        [style.--y]="point.y"
+                        [attr.aria-label]="point.ariaLabel"
+                        [attr.aria-pressed]="selectedPointIndex() === index"
+                        [attr.tabindex]="selectedPointIndex() === index ? 0 : -1"
+                        aria-controls="forecast-day-detail"
+                        (mouseenter)="showPoint(index)"
+                        (mouseleave)="hidePoint(index)"
+                        (focus)="showPoint(index)"
+                        (blur)="hidePoint(index)"
+                        (click)="selectPoint(index)"
+                        (keydown)="movePointFocus($event, index)"
+                      ></button>
+                    }
+
+                    @if (vm.dataset.granularity === 'day') {
+                      @let cursor = plot()[shownIndex() - (plot()[0]?.index ?? 0)];
+                      @if (cursor) {
+                        <span aria-hidden="true" class="cursor" [style.left.%]="cursor.x"></span>
+                      }
+                    }
+                    @if (cashGapMarker(); as marker) {
+                      <button
+                        type="button"
+                        class="cash-gap-marker"
+                        [class.edge-right]="marker.x > 84"
+                        [style.left.%]="marker.x"
+                        [style.top.%]="marker.y"
+                        [attr.aria-label]="
+                          t('forecast.cashGapLabel', {
+                            date: (marker.on | textDate),
+                            amount: (marker.balance | money),
+                            currency: baseCurrency(),
+                          })
+                        "
+                        aria-controls="forecast-day-detail"
+                        (click)="selectRiskPoint(marker.pointIndex, marker.on)"
+                      >
+                        <span> {{ t('forecast.shortfall') }} </span>
+                      </button>
+                    }
+
+                    @if (hoveredPoint(); as point) {
+                      <div
+                        class="chart-tooltip"
+                        [class.daily-trace]="vm.dataset.granularity === 'day'"
+                        [class.below]="tooltipBelow(point)"
+                        [class.edge-left]="point.x < 24"
+                        [class.edge-right]="point.x > 84"
+                        role="status"
+                        [style.left.%]="point.x"
+                        [style.top.%]="point.y"
+                      >
+                        <span>{{ periodLabel(point) }}</span>
+                        <strong>{{ point.closing_balance | money }} {{ baseCurrency() }}</strong>
+                        <small>
+                          {{ signed(point.change) | money }} {{ baseCurrency() }} ·
+                          {{ operationsWord(point.events.length) }}
+                        </small>
+                        @if (point.events.length) {
+                          <b> {{ t('forecast.viewOperations') }} </b>
+                        }
+                      </div>
+                    }
+
+                    <div class="chart-date-ticks" aria-hidden="true">
+                      @for (
+                        tick of dateTicks();
+                        track tick.x;
+                        let first = $first;
+                        let last = $last
+                      ) {
+                        <span
+                          [style.left.%]="tick.x"
+                          [class.first-tick]="first"
+                          [class.last-tick]="last"
+                          >{{ tick.label }}</span
+                        >
+                      }
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              @if (months().length) {
+                <div class="zoom" role="group" [attr.aria-label]="t('forecast.zoom')">
+                  <button
+                    type="button"
+                    class="secondary"
+                    [attr.aria-pressed]="zoom() === null"
+                    (click)="magnify(null)"
+                  >
+                    {{ t('forecast.whole') }}
+                  </button>
+                  @for (month of months(); track month.id) {
+                    <button
+                      type="button"
+                      class="secondary"
+                      [attr.aria-pressed]="zoom() === month.id"
+                      (click)="magnify(month.id)"
+                    >
+                      {{ month.name }}
+                    </button>
+                  }
+                </div>
+              }
+              <button
+                type="button"
+                class="minimum-link secondary"
+                [class.negative]="isNegative(vm.metrics.minimumBalance)"
+                (click)="selectRiskPoint(vm.minimumPointIndex, vm.metrics.minimumBalanceDate)"
+                aria-controls="forecast-day-detail"
+              >
+                <span
+                  >{{ t('forecast.minimumFull') }} ·
+                  {{ vm.metrics.minimumBalanceDate | textDate }}</span
+                >
+                <strong>{{ vm.metrics.minimumBalance | money }} {{ baseCurrency() }} →</strong>
+              </button>
+            </div>
+            @if (selectedPoint(); as point) {
+              <section
+                class="day-detail"
+                id="forecast-day-detail"
+                aria-labelledby="day-detail-title"
+                aria-live="polite"
+              >
+                @if (vm.dataset.granularity === 'day') {
+                  <div class="day-nav">
+                    <button
+                      class="secondary"
+                      type="button"
+                      [attr.aria-label]="t('forecast.prevDay')"
+                      [disabled]="selectedPointIndex() === 0"
+                      (click)="selectPoint(selectedPointIndex() - 1)"
+                    >
+                      ‹
+                    </button>
+                    @if (shownMonth(); as month) {
+                      <select
+                        [attr.aria-label]="t('forecast.chooseDay')"
+                        (change)="selectPoint(+$any($event.target).value)"
+                      >
+                        @for (day of month.days; track day.index) {
+                          <option [value]="day.index" [selected]="day.index === shownIndex()">
+                            {{ day.day }}
+                          </option>
+                        }
+                      </select>
+                      <select
+                        [attr.aria-label]="t('forecast.chooseMonth')"
+                        (change)="selectMonth($any($event.target).value)"
+                      >
+                        @for (option of months(); track option.id) {
+                          <option [value]="option.id" [selected]="option.id === month.id">
+                            {{ option.name }}
+                          </option>
+                        }
+                      </select>
+                    } @else {
+                      <select
+                        [attr.aria-label]="t('forecast.chooseDate')"
+                        (change)="selectPoint(+$any($event.target).value)"
+                      >
+                        @for (day of vm.dataset.points; track day.on; let i = $index) {
+                          <option [value]="i" [selected]="i === shownIndex()">
+                            {{ day.on | textDate }}
+                          </option>
+                        }
+                      </select>
+                    }
+                    <button
+                      class="secondary"
+                      type="button"
+                      [attr.aria-label]="t('forecast.nextDay')"
+                      [disabled]="selectedPointIndex() === vm.dataset.points.length - 1"
+                      (click)="selectPoint(selectedPointIndex() + 1)"
+                    >
+                      ›
+                    </button>
+                  </div>
+                }
+                <div class="day-detail-heading">
+                  <div>
+                    <p class="section-label">
+                      {{
+                        vm.dataset.granularity === 'day'
+                          ? t('forecast.closeDay')
+                          : detailContextLabel(point)
+                      }}
+                    </p>
+                    <h3 id="day-detail-title">
+                      @if (vm.dataset.granularity === 'month') {
+                        {{ periodLabel(point) }} ·
+                      } @else {
+                        <span class="day-text">{{ periodLabel(point) }}</span>
+                      }
+                      {{ point.closing_balance | money }} {{ baseCurrency() }}
+                    </h3>
+                  </div>
+                </div>
+                <div class="reading">
+                  <span>{{ t('forecast.opening') }}</span
+                  ><b>{{ point.opening_balance | money }} {{ baseCurrency() }}</b>
+                </div>
+                <div class="reading">
+                  <span>{{ t('forecast.delta') }}</span
+                  ><strong class="daily-change" [class.negative]="isNegative(point.change)"
+                    >{{ signed(point.change) | money }} {{ baseCurrency() }}</strong
+                  >
+                </div>
+                @if (!point.events.length) {
+                  <p class="day-empty">{{ t('forecast.noPlannedOperationsOnThisDay') }}</p>
+                } @else {
+                  <div class="event-list">
+                    @for (event of point.events; track event.occurrence_id) {
+                      <article class="event-row">
+                        <span class="event-type">{{ typeLabel(event.type) }}</span>
+                        <div>
+                          <h4>{{ eventTitle(event) }}</h4>
+                          <p>
+                            {{ eventDirection(event) }} ·
+                            {{
+                              event.status === 'postponed'
+                                ? t('forecast.postponed')
+                                : t('forecast.pending')
+                            }}
+                          </p>
+                        </div>
+                        <div class="event-amount">
+                          <strong [class.negative]="isNegative(event.effect)">
+                            {{ signed(event.effect) | money }} {{ baseCurrency() }}
+                          </strong>
+                          @if (event.type === 'transfer') {
+                            @if (vm.dataset.scope === 'all') {
+                              <small>
+                                {{
+                                  vm.dataset.balance_mode === 'free' && isNegative(event.effect)
+                                    ? t('forecast.allocationReducesTheFreeBalance')
+                                    : t('forecast.neutralForTheTotalBalance')
+                                }}
+                              </small>
+                            } @else {
+                              <small>
+                                {{
+                                  t('forecast.operationAmountP0P1', {
+                                    p0: (event.amount | money),
+                                    p1: baseCurrency(),
+                                  })
+                                }}
+                              </small>
+                            }
+                          }
+                        </div>
+                        <a
+                          class="event-link"
+                          routerLink="/calendar"
+                          [queryParams]="calendarQuery(event)"
+                        >
+                          {{ t('forecast.openInCalendar') }}
+                        </a>
+                      </article>
+                    }
+                  </div>
+                }
+                @if (vm.dataset.granularity === 'day') {
+                  <div class="day-links">
+                    @if (nextEvent() >= 0) {
+                      <button class="secondary" type="button" (click)="selectPoint(nextEvent())">
+                        {{
+                          t('forecast.nextPayment', {
+                            date: vm.dataset.points[nextEvent()].on | textDate,
+                          })
+                        }}
+                        →
+                      </button>
+                    } @else {
+                      <small>{{ t('forecast.noMore') }}</small>
+                    }
+                    @if (previous(); as prev) {
+                      <button class="secondary back" type="button" (click)="goBack()">
+                        ↶ {{ t('forecast.goBack', { date: prev.on | textDate }) }}
+                      </button>
+                    }
+                  </div>
+                }
+              </section>
+            }
+          </div>
           <p class="no-events-note">{{ t('forecast.planBoundary') }}</p>
 
           @if (vm.dataset.balance_mode === 'free') {
@@ -161,221 +584,6 @@
             </details>
           }
 
-          @if (!hasFutureEvents()) {
-            <p class="no-events-note" role="status">
-              {{ t('forecast.thereAreNoKnownPlannedEventsThe') }}
-            </p>
-          }
-
-          <div class="chart-frame">
-            <div class="y-axis-scale" aria-hidden="true">
-              @for (tick of yTicks(); track tick.y) {
-                <span [style.top.%]="tick.y">
-                  {{ tick.label }} <small>{{ baseCurrency() }}</small>
-                </span>
-              }
-            </div>
-            <div class="chart-viewport">
-              <div class="chart-canvas" #chartCanvas [appChartMotion]="chartMotionKey(vm.dataset)">
-                <svg
-                  class="forecast-chart"
-                  viewBox="0 0 100 100"
-                  preserveAspectRatio="none"
-                  role="img"
-                  [attr.aria-label]="chartAriaLabel(vm)"
-                >
-                  <defs>
-                    <linearGradient id="forecast-area-gradient" x1="0" y1="0" x2="0" y2="1">
-                      <stop offset="0%" stop-color="var(--accent)" stop-opacity="0.12" />
-                      <stop offset="100%" stop-color="var(--accent)" stop-opacity="0" />
-                    </linearGradient>
-                  </defs>
-                  <polygon class="forecast-area" [attr.points]="areaPoints()" />
-                  @if (showNegativeZone()) {
-                    <rect
-                      class="negative-zone"
-                      x="11"
-                      [attr.y]="zeroY()"
-                      width="86"
-                      [attr.height]="78 - zeroY()"
-                    />
-                  }
-                  @for (tick of yTicks(); track tick.y) {
-                    <line class="grid-line" x1="11" [attr.y1]="tick.y" x2="97" [attr.y2]="tick.y" />
-                  }
-                  @if (showZeroBoundary()) {
-                    <line
-                      class="zero-line"
-                      x1="11"
-                      [attr.y1]="zeroY()"
-                      x2="97"
-                      [attr.y2]="zeroY()"
-                    />
-                  }
-                  @if (showBufferBoundary()) {
-                    <line
-                      class="buffer-line"
-                      x1="11"
-                      [attr.y1]="bufferY()"
-                      x2="97"
-                      [attr.y2]="bufferY()"
-                    />
-                  }
-                  <g class="forecast-line">
-                    @for (line of plotSegments(); track line.key) {
-                      <line
-                        class="forecast-segment"
-                        [class.risk-segment]="line.risk"
-                        [attr.x1]="line.x1"
-                        [attr.y1]="line.y1"
-                        [attr.x2]="line.x2"
-                        [attr.y2]="line.y2"
-                      />
-                    }
-                  </g>
-                </svg>
-
-                @if (startingPlotPoint(); as startingPoint) {
-                  <span
-                    class="actual-start-marker"
-                    [class.risk]="startingPoint.numericBalance < 0"
-                    [style.left.%]="startingPoint.x"
-                    [style.top.%]="startingPoint.y"
-                    aria-hidden="true"
-                  >
-                    <span> {{ t('forecast.now') }} </span>
-                  </span>
-                }
-
-                @if (showZeroBoundary()) {
-                  <span class="zero-caption" [style.top.%]="zeroY()" aria-hidden="true">
-                    {{ '0' | money }} {{ baseCurrency() }}
-                  </span>
-                }
-                @if (showBufferBoundary()) {
-                  <span class="buffer-caption" [style.top.%]="bufferY()" aria-hidden="true">
-                    {{ t('forecast.minimumBalanceBuffer') }} ·
-                    {{ vm.metrics.minimumBalanceBuffer | money }} {{ baseCurrency() }}
-                  </span>
-                }
-
-                @for (point of plot(); track point.on; let index = $index) {
-                  <button
-                    type="button"
-                    class="chart-point"
-                    [class.event-point]="point.events.length > 0"
-                    [class.selected-point]="selectedPointIndex() === index"
-                    [class.minimum-point]="vm.minimumPointIndex === index"
-                    [class.risk-point]="point.numericBalance < 0"
-                    [style.left.%]="point.x"
-                    [style.top.%]="point.y"
-                    [attr.aria-label]="point.ariaLabel"
-                    [attr.aria-pressed]="selectedPointIndex() === index"
-                    [attr.tabindex]="selectedPointIndex() === index ? 0 : -1"
-                    aria-controls="forecast-day-detail"
-                    (mouseenter)="showPoint(index)"
-                    (mouseleave)="hidePoint(index)"
-                    (focus)="showPoint(index)"
-                    (blur)="hidePoint(index)"
-                    (click)="selectPoint(index)"
-                    (keydown)="movePointFocus($event, index)"
-                  ></button>
-                }
-
-                @if (cashGapMarker(); as marker) {
-                  <button
-                    type="button"
-                    class="cash-gap-marker"
-                    [class.edge-right]="marker.x > 84"
-                    [style.left.%]="marker.x"
-                    [style.top.%]="marker.y"
-                    [attr.aria-label]="
-                      t('forecast.cashGapLabel', {
-                        date: (marker.on | textDate),
-                        amount: (marker.balance | money),
-                        currency: baseCurrency(),
-                      })
-                    "
-                    aria-controls="forecast-day-detail"
-                    (click)="selectRiskPoint(marker.pointIndex, marker.on)"
-                  >
-                    <span> {{ t('forecast.shortfall') }} </span>
-                  </button>
-                }
-
-                @if (hoveredPoint(); as point) {
-                  <div
-                    class="chart-tooltip"
-                    [class.below]="tooltipBelow(point)"
-                    [class.edge-left]="point.x < 24"
-                    [class.edge-right]="point.x > 84"
-                    role="status"
-                    [style.left.%]="point.x"
-                    [style.top.%]="point.y"
-                  >
-                    <span>{{ periodLabel(point) }}</span>
-                    <strong>{{ point.closing_balance | money }} {{ baseCurrency() }}</strong>
-                    <small>
-                      {{ signed(point.change) | money }} {{ baseCurrency() }} ·
-                      {{ operationsWord(point.events.length) }}
-                    </small>
-                    @if (point.events.length) {
-                      <b> {{ t('forecast.viewOperations') }} </b>
-                    }
-                  </div>
-                }
-
-                <div class="chart-date-ticks" aria-hidden="true">
-                  @for (tick of dateTicks(); track tick.x; let first = $first; let last = $last) {
-                    <span
-                      [style.left.%]="tick.x"
-                      [class.first-tick]="first"
-                      [class.last-tick]="last"
-                      >{{ tick.label }}</span
-                    >
-                  }
-                </div>
-              </div>
-            </div>
-          </div>
-
-          <section class="kpi-row" [attr.aria-label]="t('forecast.keyForecastFigures')">
-            <button
-              type="button"
-              class="kpi-card interactive-card"
-              [class.risk-card]="isNegative(vm.metrics.minimumBalance)"
-              (click)="selectRiskPoint(vm.minimumPointIndex, vm.metrics.minimumBalanceDate)"
-              aria-controls="forecast-day-detail"
-            >
-              <span class="kpi-label"> {{ t('forecast.minimumBalance') }} </span>
-              <strong>{{ vm.metrics.minimumBalance | money }} {{ baseCurrency() }}</strong>
-              <small>{{ vm.metrics.minimumBalanceDate | textDate }}</small>
-            </button>
-
-            <article class="kpi-card">
-              <span class="kpi-label"> {{ t('forecast.balanceAtPeriodEnd') }} </span>
-              <strong [class.negative]="isNegative(vm.metrics.forecastEndBalance)">
-                {{ vm.metrics.forecastEndBalance | money }} {{ baseCurrency() }}
-              </strong>
-              <small>{{ vm.dataset.through_on | textDate }}</small>
-            </article>
-
-            <article class="kpi-card flow-card">
-              <span class="kpi-label"> {{ t('forecast.netFlow') }} </span>
-              <strong
-                [class.positive]="isPositive(vm.metrics.netPlannedFlow)"
-                [class.negative]="isNegative(vm.metrics.netPlannedFlow)"
-              >
-                {{ signed(vm.metrics.netPlannedFlow) | money }} {{ baseCurrency() }}
-              </strong>
-              <small>
-                +{{ vm.metrics.totalPlannedIncome | money }} / −{{
-                  vm.metrics.totalPlannedExpense | money
-                }}
-                {{ baseCurrency() }}
-              </small>
-            </article>
-          </section>
           <section class="timeline-block" aria-labelledby="timeline-title">
             <div class="timeline-heading">
               <div>
@@ -413,83 +621,6 @@
               <p class="timeline-empty">{{ t('forecast.noEventsInTheSelectedPeriod') }}</p>
             }
           </section>
-
-          @if (selectedPoint(); as point) {
-            <section
-              class="day-detail"
-              id="forecast-day-detail"
-              aria-labelledby="day-detail-title"
-              aria-live="polite"
-            >
-              <div class="day-detail-heading">
-                <div>
-                  <p class="section-label">{{ detailContextLabel(point) }}</p>
-                  <h3 id="day-detail-title">{{ periodLabel(point) }}</h3>
-                  <p>
-                    {{ point.opening_balance | money }} → {{ point.closing_balance | money }}
-                    {{ baseCurrency() }}
-                  </p>
-                </div>
-                <strong class="daily-change" [class.negative]="isNegative(point.change)">
-                  {{ signed(point.change) | money }} {{ baseCurrency() }}
-                </strong>
-              </div>
-              @if (!point.events.length) {
-                <p class="day-empty">{{ t('forecast.noPlannedOperationsOnThisDay') }}</p>
-              } @else {
-                <div class="event-list">
-                  @for (event of point.events; track event.occurrence_id) {
-                    <article class="event-row">
-                      <span class="event-type">{{ typeLabel(event.type) }}</span>
-                      <div>
-                        <h4>{{ eventTitle(event) }}</h4>
-                        <p>
-                          {{ eventDirection(event) }} ·
-                          {{
-                            event.status === 'postponed'
-                              ? t('forecast.postponed')
-                              : t('forecast.pending')
-                          }}
-                        </p>
-                      </div>
-                      <div class="event-amount">
-                        <strong [class.negative]="isNegative(event.effect)">
-                          {{ signed(event.effect) | money }} {{ baseCurrency() }}
-                        </strong>
-                        @if (event.type === 'transfer') {
-                          @if (vm.dataset.scope === 'all') {
-                            <small>
-                              {{
-                                vm.dataset.balance_mode === 'free' && isNegative(event.effect)
-                                  ? t('forecast.allocationReducesTheFreeBalance')
-                                  : t('forecast.neutralForTheTotalBalance')
-                              }}
-                            </small>
-                          } @else {
-                            <small>
-                              {{
-                                t('forecast.operationAmountP0P1', {
-                                  p0: (event.amount | money),
-                                  p1: baseCurrency(),
-                                })
-                              }}
-                            </small>
-                          }
-                        }
-                      </div>
-                      <a
-                        class="event-link"
-                        routerLink="/calendar"
-                        [queryParams]="calendarQuery(event)"
-                      >
-                        {{ t('forecast.openInCalendar') }}
-                      </a>
-                    </article>
-                  }
-                </div>
-              }
-            </section>
-          }
         </section>
       </div>
 
