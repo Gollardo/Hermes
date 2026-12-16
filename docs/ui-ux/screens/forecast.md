@@ -1,5 +1,42 @@
 # Forecast
 
+## Chart comparison for owner review — 2026-12-16
+
+[Explore the same forecast by date, by payment and by low point](https://github.com/Gollardo/Hermes/issues/22)
+compares three hypotheses on the disposable `codex/prototype-forecast` branch.
+After installing frontend dependencies, run `npm --prefix frontend run prototype:forecast`.
+Open [the comparison](http://127.0.0.1:4323/forecast?variant=A) on that machine.
+The host provides only synthetic data. The scope is fixed to free money across
+all accounts for 1 April through 1 May 2026 inclusive. The original chart link
+opens the existing forecast screen on the same fixture in a separate tab.
+Application navigation and scope changes are disabled in this exercise.
+
+- **A, by date** (`?variant=A`). Preview a day with the pointer. Leaving the
+  plot restores the selected date. Click or tap to keep a date, or jump straight
+  to a payment day below the stepped line. Tab enters the chart once. Left and
+  Right move one day at a time. Home and End reach the endpoints.
+- **B, by payment** (`?variant=B`). Each payment date shows a single closing
+  balance and a signed change. Ranges without payments show the unchanged
+  balance. Selecting a range opens its first day. Use the date picker to
+  inspect a specific date in the range.
+- **C, around the low** (`?variant=C`). Start at the minimum with nearby
+  daily closes and the next inflow. Selecting a date outside the five-day
+  window moves the window. Jump to the low and return to the previous date.
+  The explanation and scale are specific to this synthetic month.
+
+The arrows in the floating bar switch views without losing the selected day.
+Left and Right also switch views outside the date picker and plot. The
+day controls cover all dates, including days without payments. The date and
+projected close appear above the plot on narrow screens. Transactions for one
+date explain one daily change without implying an order within the day.
+Switching views preserves the previous date for a one-step return. Reload
+resets selection and keeps the variant.
+
+Try explaining the drop, following the balance between rent and payday,
+and reading the close on 9 April in each view. Compare the current balance,
+the chosen day's close and the amount available to spend. The owner has
+yet to select a direction. The implemented behavior below remains the baseline.
+
 ## Shareable scope — 2026-10-21
 
 Account, horizon and free-or-total balance mode are represented in validated query parameters.

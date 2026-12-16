@@ -3,6 +3,7 @@
   "version": "1.1.0",
   "scripts": {
     "ng": "ng",
+    "prototype:forecast": "ng build --configuration development --source-map=false --output-path dist/forecast-prototype && node forecast-prototype.mjs",
     "prototype:rules": "ng build --configuration development --source-map=false --output-path dist/rules-prototype && node calendar-prototype.mjs --rules",
     "prototype:calendar": "ng build --configuration development --source-map=false --output-path dist/calendar-prototype && node calendar-prototype.mjs",
     "start": "ng serve --proxy-config proxy.conf.js",

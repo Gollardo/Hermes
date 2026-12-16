@@ -1,0 +1,284 @@
+@if (model(); as vm) {
+  @let m = vm.metrics;
+  @let last = days().length - 1;
+  @let point = current();
+  <header>
+    <div>
+      <p class="eyebrow">{{ t('forecast.balancePlanning') }}</p>
+      <h1>{{ t('forecast.balanceForecast') }}</h1>
+      <p>
+        {{ t('accounts.allAccounts') }} · {{ t('forecast.freeBalance') }} ·
+        <span class="period">{{ t('explore.period') }}</span>
+      </p>
+    </div>
+    <a href="/forecast?variant=original" target="_blank" rel="noopener">{{
+      t('explore.original')
+    }}</a>
+  </header>
+
+  <section class="summary" [attr.aria-label]="t('forecast.keyForecastFigures')">
+    <div>
+      <span>{{ t('explore.actual') }}</span>
+      <strong>{{ cash(m.currentBalance) }}</strong>
+    </div>
+    <div class="safe">
+      <span>{{ t('forecast.availableToSpendNow') }}</span>
+      <strong>{{ cash(m.safeToSpend) }}</strong>
+    </div>
+    <div>
+      <span>{{ t('explore.end', { date: date(last) }) }}</span>
+      <strong>{{ cash(m.forecastEndBalance) }}</strong>
+    </div>
+  </section>
+
+  <section class="panel workspace">
+    <div class="view">
+      @switch (variant()) {
+        @case ('A') {
+          <div class="title">
+            <h2>{{ t('explore.daily') }}</h2>
+            @if (preview() !== null && preview() !== day()) {
+              <span>{{ t('explore.pin') }}</span>
+            } @else {
+              <span>{{ t('explore.pick') }}</span>
+            }
+          </div>
+          <div class="graph">
+            <div class="plot">
+              @for (value of ticks; track value) {
+                <div class="tick" [style.bottom.%]="height(value)">
+                  <span>{{ cash(value) }}</span>
+                </div>
+              }
+              <div class="limit" [style.bottom.%]="height(m.minimumBalanceBuffer)"></div>
+              <svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
+                <defs>
+                  <linearGradient id="tint" x1="0" x2="0" y1="0" y2="1">
+                    <stop offset="0%" stop-color="var(--accent)" stop-opacity=".16" />
+                    <stop offset="100%" stop-color="var(--accent)" stop-opacity=".015" />
+                  </linearGradient>
+                </defs>
+                <path [attr.d]="curve() + ' V100 H0 Z'" fill="url(#tint)" />
+                <path
+                  [attr.d]="curve()"
+                  vector-effect="non-scaling-stroke"
+                  stroke="var(--accent)"
+                  stroke-width="2.6"
+                  fill="none"
+                />
+              </svg>
+              <div class="cursor" [style.left.%]="x(shown())"></div>
+              @if (preview() !== null) {
+                <span
+                  class="trace"
+                  [class.below]="height(point.closing_balance) > 60"
+                  [style.left.%]="x(shown())"
+                  [class.right]="shown() > last / 2"
+                  aria-hidden="true"
+                >
+                  {{ date(shown(), true) }} · {{ cash(point.closing_balance) }}
+                </span>
+              }
+              <div
+                class="hits"
+                role="group"
+                [attr.aria-label]="t('explore.pick')"
+                (keydown)="chartKey($event)"
+                (pointerleave)="preview.set(null)"
+              >
+                @for (p of days(); track p.on; let i = $index) {
+                  <button
+                    type="button"
+                    class="hit"
+                    [class.visible]="p.events.length || i === 0 || i === last"
+                    [class.tracking]="shown() === i"
+                    [class.actual]="i === 0"
+                    [style.left.%]="x(i)"
+                    [style.width.%]="x(1)"
+                    [attr.aria-label]="description(i)"
+                    [attr.aria-pressed]="day() === i"
+                    [attr.tabindex]="day() === i ? 0 : -1"
+                    (pointerenter)="$event.pointerType === 'mouse' && preview.set(i)"
+                    (click)="select(i)"
+                  >
+                    <i [style.bottom.%]="height(p.closing_balance)"></i>
+                  </button>
+                }
+              </div>
+              @for (i of marks; track i) {
+                <span class="mark" [style.left.%]="x(i)">{{ date(i, true) }}</span>
+              }
+            </div>
+          </div>
+          <div class="buffer">
+            <i></i>{{ t('forecast.minimumBalanceBuffer') }}
+            <b>{{ cash(m.minimumBalanceBuffer) }}</b>
+          </div>
+          <div class="jump">
+            @for (p of events(); track p.on) {
+              @let i = days().indexOf(p);
+              <button type="button" [attr.aria-pressed]="day() === i" (click)="select(i)">
+                <span>{{ date(i, true) }}</span
+                ><b>{{ cash(p.change, true) }}</b>
+              </button>
+            }
+          </div>
+        }
+        @case ('B') {
+          <div class="title">
+            <h2>{{ t('explore.payments') }}</h2>
+            <span>{{ t('explore.endOfDay') }}</span>
+          </div>
+          <div class="sequence">
+            @for (g of sequence(); track g.start) {
+              @let p = g.point;
+              <button
+                type="button"
+                [class.idle]="!p.events.length"
+                [attr.aria-pressed]="day() >= g.start && day() <= g.end"
+                (click)="select(g.start)"
+              >
+                <span class="when">{{ span(g.start, g.end) }}</span>
+                <span class="what"
+                  >{{ caption(p) }}
+                  @if (p.events.length) {
+                    <b>{{ cash(p.change, true) }}</b>
+                  }
+                </span>
+                <span class="after"
+                  >{{ cash(p.closing_balance)
+                  }}<i><i [style.width.%]="height(p.closing_balance)"></i></i
+                ></span>
+              </button>
+            }
+          </div>
+        }
+        @case ('C') {
+          <div class="title">
+            <h2>{{ t('explore.dayMin', { date: date(low()) }) }}</h2>
+            <strong>{{ cash(m.minimumBalance) }}</strong>
+          </div>
+          <p class="cause">
+            {{
+              t('explore.dropNote', {
+                date: date(low()),
+                cost: cash(m.totalPlannedExpense),
+                incomeDate: date(low() + 1),
+                income: cash(m.totalPlannedIncome),
+              })
+            }}
+          </p>
+          <div class="bars" role="group" [attr.aria-label]="t('explore.drop')">
+            @for (p of nearby(); track p.on; let j = $index) {
+              @let i = windowStart() + j;
+              <button
+                type="button"
+                [attr.aria-pressed]="day() === i"
+                [attr.aria-label]="description(i)"
+                (click)="select(i)"
+              >
+                <span class="column">
+                  <i [style.height.%]="height(p.closing_balance)"
+                    ><b>{{ cash(p.closing_balance) }}</b></i
+                  >
+                </span>
+                <span>{{ date(i, true) }}</span>
+                <small>{{ i === low() ? t('forecast.minimum') : caption(p) }}</small>
+              </button>
+            }
+            <i class="threshold" [style.bottom.%]="height(m.minimumBalanceBuffer)"></i>
+          </div>
+          <div class="buffer">
+            <i></i>{{ t('forecast.minimumBalanceBuffer') }}
+            <b>{{ cash(m.minimumBalanceBuffer) }}</b>
+          </div>
+        }
+      }
+    </div>
+    <aside [attr.aria-label]="t('forecast.selectedDayDetails')">
+      <div class="date">
+        <button
+          type="button"
+          [attr.aria-label]="t('explore.prev')"
+          [disabled]="day() === 0"
+          (click)="select(day() - 1)"
+        >
+          ‹
+        </button>
+        <select [attr.aria-label]="t('explore.date')" (change)="select(+$any($event.target).value)">
+          @for (p of days(); track p.on; let i = $index) {
+            <option [value]="i" [selected]="shown() === i">{{ date(i) }}</option>
+          }
+        </select>
+        <button
+          type="button"
+          [attr.aria-label]="t('explore.next')"
+          [disabled]="day() === last"
+          (click)="select(day() + 1)"
+        >
+          ›
+        </button>
+      </div>
+      <div aria-live="polite" aria-atomic="true" class="detail">
+        <div class="reading">
+          <span>{{ t('explore.close') }}</span>
+          <strong class="closing">{{ cash(point.closing_balance) }}</strong>
+        </div>
+        <div class="breakdown">
+          <div class="line">
+            <span>{{ t('explore.start') }}</span
+            ><b>{{ cash(point.opening_balance) }}</b>
+          </div>
+          <div class="line">
+            <span>{{ t('explore.change') }}</span
+            ><b>{{ cash(point.change, true) }}</b>
+          </div>
+          <div class="items">
+            @for (item of point.events; track item.occurrence_id) {
+              <div class="line">
+                <span>{{ item.description }}</span
+                ><b>{{ cash(item.effect, true) }}</b>
+              </div>
+            } @empty {
+              <p>{{ t('forecast.noPlannedOperationsOnThisDay') }}</p>
+            }
+          </div>
+        </div>
+      </div>
+      <div class="links">
+        @if (nextEvent() >= 0) {
+          <button type="button" (click)="select(nextEvent())">
+            {{ t('explore.later', { date: date(nextEvent(), true) }) }} →
+          </button>
+        } @else {
+          <p>{{ t('explore.noMore') }}</p>
+        }
+        <div>
+          <button type="button" class="to-low" [disabled]="day() === low()" (click)="select(low())">
+            {{ day() === low() ? t('forecast.minimum') : t('explore.minimum') }}
+          </button>
+          @if (previous() !== null) {
+            <button type="button" class="back" (click)="select(previous()!)">
+              ↶ {{ t('explore.back', { date: date(previous()!, true) }) }}
+            </button>
+          }
+        </div>
+      </div>
+    </aside>
+  </section>
+  <footer>
+    <span>{{ t('explore.boundary') }}</span>
+    <details>
+      <summary>{{ t('explore.how') }}</summary>
+      <p>
+        {{
+          t('explore.formula', {
+            minimum: cash(m.minimumBalance),
+            buffer: cash(m.minimumBalanceBuffer),
+          })
+        }}
+      </p>
+    </details>
+  </footer>
+}
+<app-prototype-switcher [label]="label()" (step)="step($event)" />

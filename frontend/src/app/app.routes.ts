@@ -1,4 +1,5 @@
 import { Routes } from '@angular/router';
+import { environment } from '../environments/environment';
 
 export const routes: Routes = [
   {
@@ -30,7 +31,11 @@ export const routes: Routes = [
   },
   {
     path: 'forecast',
-    loadComponent: () => import('./pages/forecast/forecast').then((module) => module.ForecastPage),
+    loadComponent: () =>
+      !environment.production &&
+      document.querySelector('meta[name="hermes-forecast-demo"][content="variants"]')
+        ? import('./pages/forecast/forecast-prototype').then((m) => m.ForecastPrototype)
+        : import('./pages/forecast/forecast').then((module) => module.ForecastPage),
   },
   {
     path: 'reports',

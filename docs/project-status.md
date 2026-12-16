@@ -1,6 +1,6 @@
 # Project status
 
-Last reviewed: 2026-12-15. This is the current release snapshot, not a task log.
+Last reviewed: 2026-12-16. This is the current release snapshot, not a task log.
 Detailed history belongs in [CHANGELOG](../CHANGELOG.md); future scope belongs in
 [roadmap](roadmap.md). Domain rules remain authoritative under [domains](index.md#domains).
 
@@ -244,7 +244,19 @@ The compact list opens first. Optional frequency groups keep search and
 status when toggled and restore the original list page when turned off.
 Local Chrome checks also covered group counts, page restoration,
 editing a subscription, an empty search and re-enabling a disabled rule.
-The forecast chart remains a separate review. Release milestones are unchanged.
+
+The [forecast comparison](ui-ux/screens/forecast.md) is available on
+`codex/prototype-forecast` with `npm --prefix frontend run prototype:forecast`.
+The original chart and three alternatives use the same synthetic daily
+forecast for all accounts in free-money mode. The next step is
+[owner feedback on the three interactions](https://github.com/Gollardo/Hermes/issues/22).
+Local Chrome checks at 320, 390, 820, 1 100 and 1 440 CSS pixels covered
+selection across views, days without payments, two expenses on one day,
+the low and recovery, keyboard navigation, touch emulation and RU/EN copy.
+Frontend type checking, lint, catalog checks, formatting and both builds
+passed with component CSS size warnings in the optimized build.
+The comparison leaves live data, forecast calculations and release milestones
+unchanged. Real devices and deployment remain outside this review.
 
 ## Statement review by day — 2026-12-14
 
