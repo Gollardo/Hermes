@@ -1,4 +1,4 @@
-// Three disposable rule directories on /calendar?variant=A|B|C, below the accepted day view.
+// Three disposable directories on /calendar?variant=A|B|C. A also supports &group=frequency.
 import { NgTemplateOutlet } from '@angular/common';
 import {
   AfterViewInit,
@@ -50,12 +50,21 @@ export class RulesPrototype implements AfterViewInit {
   readonly variant = signal(
     this.variants.find((v) => v === this.route.snapshot.queryParamMap.get('variant')) ?? 'A',
   );
+  readonly byFrequency = signal(this.route.snapshot.queryParamMap.get('group') === 'frequency');
+  readonly groupedList = computed(() => this.variant() === 'A' && this.byFrequency());
+  private readonly preferredFrequency = signal<RecurringRule['frequency']>('monthly');
+  readonly activeGroup = computed(
+    () => this.groups().find((group) => group.id === this.preferredFrequency()) ?? this.groups()[0],
+  );
+  private flatPage = 0;
   readonly variantLabel = computed(() =>
-    t(
-      ({ A: 'rulesDemo.rows', B: 'rulesDemo.groups', C: 'rulesDemo.accounts' } as const)[
-        this.variant()
-      ],
-    ),
+    this.groupedList()
+      ? t('rulesDemo.combined')
+      : t(
+          ({ A: 'rulesDemo.rows', B: 'rulesDemo.groups', C: 'rulesDemo.accounts' } as const)[
+            this.variant()
+          ],
+        ),
   );
   readonly statuses = ['active', 'off', 'ended'] as const;
   readonly status = signal<Status>('active');
@@ -120,6 +129,7 @@ export class RulesPrototype implements AfterViewInit {
       .filter((g) => g.items.length),
   );
   readonly source = computed(() => {
+    if (this.groupedList()) return this.activeGroup()?.items ?? [];
     if (this.variant() === 'B')
       return this.groups().find((g) => g.id === this.expanded())?.items ?? [];
     if (this.variant() === 'C')
@@ -155,18 +165,31 @@ export class RulesPrototype implements AfterViewInit {
     const variant = this.variants[(this.variants.indexOf(this.variant()) + direction + 3) % 3];
     this.variant.set(variant);
     this.currentPage.set(0);
+    this.flatPage = 0;
     this.openMatches();
-    void this.router
-      .navigate([], {
-        relativeTo: this.route,
-        queryParams: { variant },
-        queryParamsHandling: 'merge',
-        replaceUrl: true,
-      })
-      .then(() => this.scrollToList());
+    void this.updateUrl().then(() => this.scrollToList());
+  }
+  private updateUrl() {
+    return this.router.navigate([], {
+      relativeTo: this.route,
+      queryParams: { variant: this.variant(), group: this.groupedList() ? 'frequency' : null },
+      queryParamsHandling: 'merge',
+      replaceUrl: true,
+    });
+  }
+  toggleFrequency() {
+    if (!this.byFrequency()) this.flatPage = this.page();
+    this.byFrequency.update((on) => !on);
+    this.currentPage.set(this.byFrequency() ? 0 : this.flatPage);
+    void this.updateUrl();
+  }
+  selectFrequency(frequency: RecurringRule['frequency']) {
+    this.preferredFrequency.set(frequency);
+    this.currentPage.set(0);
   }
   choose(status: Status) {
     this.status.set(status);
+    this.flatPage = 0;
     this.currentPage.set(0);
     this.openMatches();
   }
@@ -204,7 +227,8 @@ export class RulesPrototype implements AfterViewInit {
       this.status.set(this.state(rule));
       this.expanded.set(rule.frequency);
       this.account.set(rule.account_id);
-      this.currentPage.set(0);
+      this.flatPage = 0;
+      this.selectFrequency(rule.frequency);
     }
     this.notice.set(rule.id);
     requestAnimationFrame(() => {
@@ -222,6 +246,10 @@ export class RulesPrototype implements AfterViewInit {
     this.status.set(this.state(r));
     this.expanded.set(r.frequency);
     this.account.set(r.account_id);
+    this.preferredFrequency.set(r.frequency);
+    this.flatPage = Math.floor(
+      this.visible().findIndex((item) => item.id === r.id) / this.pageSize,
+    );
     this.currentPage.set(
       Math.floor(this.source().findIndex((item) => item.id === r.id) / this.pageSize),
     );

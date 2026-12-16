@@ -7,7 +7,7 @@
       <span aria-hidden="true">＋</span> {{ t('scheduling.addRule') }}
     </button>
   </header>
-  <div class="toolbar">
+  <div class="toolbar" [class.compact]="variant() === 'A'">
     <div class="tabs" role="group" [attr.aria-label]="t('rulesDemo.status')">
       @for (b of buckets(); track b.id) {
         <button type="button" [attr.aria-pressed]="status() === b.id" (click)="choose(b.id)">
@@ -15,6 +15,23 @@
         </button>
       }
     </div>
+    @if (variant() === 'A') {
+      <button
+        type="button"
+        class="secondary frequency-switch"
+        [attr.aria-pressed]="byFrequency()"
+        (click)="toggleFrequency()"
+      >
+        <svg viewBox="0 0 20 20" aria-hidden="true">
+          @if (byFrequency()) {
+            <path d="m3 10 5 5 9-10" />
+          } @else {
+            <path d="M3 4h14M7 8h10M3 12h14M7 16h10" />
+          }
+        </svg>
+        {{ t('rulesDemo.byFrequency') }}
+      </button>
+    }
     <div class="search">
       <svg viewBox="0 0 24 24" aria-hidden="true">
         <circle cx="10" cy="10" r="7" />
@@ -24,11 +41,24 @@
         type="search"
         [value]="query()"
         [attr.aria-label]="t('rulesDemo.find')"
-        [placeholder]="t('rulesDemo.search')"
+        [placeholder]="t(variant() === 'A' ? 'rulesDemo.shortSearch' : 'rulesDemo.search')"
         (input)="search($any($event.target).value)"
       />
     </div>
   </div>
+  @if (groupedList() && groups().length) {
+    <div class="frequencies" role="group" [attr.aria-label]="t('scheduling.frequency')">
+      @for (g of groups(); track g.id) {
+        <button
+          type="button"
+          [attr.aria-pressed]="activeGroup()?.id === g.id"
+          (click)="selectFrequency(g.id)"
+        >
+          {{ g.name }} <span>{{ g.items.length }}</span>
+        </button>
+      }
+    </div>
+  }
   @if (updated(); as r) {
     <div role="status" tabindex="-1" class="notice">
       <div>

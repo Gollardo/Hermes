@@ -15,6 +15,20 @@ accepted catch-up view and the same month grid in all three variants.
 - `/calendar?variant=C` starts with source accounts. Choose one to browse its
   rules alongside the other accounts on wide screens or below them on phones.
 
+The owner liked A's compact presentation and B's frequency groups. The
+combined proposal is still under review. Open
+`/calendar?variant=A&group=frequency` or switch on **By frequency** next
+to search in A. A+ places group names and matching counts above the same
+six rows. Monthly opens first when available. Choose a different frequency
+without expanding the list. Only groups with matches are shown. Search
+can temporarily show the first matching group when the preferred one has
+no results. Clearing search restores the preferred group if available.
+
+Try enabling grouping from page two of A and selecting Weekly. Switching
+grouping off restores the original page. Search and status stay the same
+across the toggle. Changing either resets pagination. Look up both music
+subscriptions, edit one and compare the same results with grouping off.
+
 Use the bottom arrows or Left and Right outside inputs and dialogs. All
 variants share the search, selected status, and simulated edits. Counts beside
 each status reflect the search. An enabled rule whose inclusive end date is

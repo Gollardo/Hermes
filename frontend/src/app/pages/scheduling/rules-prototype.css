@@ -410,3 +410,107 @@ strong {
     max-width: 7rem;
   }
 }
+
+/* Reserve space below short result sets so the toolbar stays in place. */
+:host:has(.compact) {
+  min-height: calc(100svh - 2rem);
+}
+.compact .tabs {
+  margin-right: auto;
+}
+.frequency-switch {
+  min-height: 2.5rem;
+}
+.frequency-switch[aria-pressed='true'] {
+  background: var(--surface-accent);
+  color: var(--accent-strong);
+  border-color: var(--accent);
+}
+.frequencies {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.25rem 0.55rem;
+  margin: -0.2rem 0 0;
+  border-top: 1px solid var(--line);
+}
+.frequencies button {
+  background: transparent;
+  color: var(--ink-soft);
+  border: 0;
+  border-radius: 0;
+  padding: 0.42rem 0.65rem;
+  font-size: 0.82rem;
+  min-height: 2.6rem;
+  box-shadow: none;
+  font-weight: 500;
+}
+.frequencies button:hover {
+  background: var(--surface-soft);
+}
+.frequencies span {
+  font-size: 0.77rem;
+  font-variant-numeric: tabular-nums;
+  color: var(--muted);
+}
+.frequencies button[aria-pressed='true'] {
+  color: var(--accent-strong);
+  font-weight: 675;
+  box-shadow: inset 0 -2px var(--accent);
+}
+@container (max-width:53rem) {
+  .toolbar.compact {
+    grid-template-columns: auto minmax(0, 1fr);
+    gap: 0.55rem;
+  }
+  .compact .tabs {
+    grid-column: 1/-1;
+    margin-right: 0;
+  }
+  .compact .search {
+    min-width: 0;
+  }
+}
+@container (max-width:38rem) {
+  .frequencies {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.15rem 0.3rem;
+    margin-bottom: 0.35rem;
+    padding-top: 0.35rem;
+  }
+  .frequencies button {
+    justify-content: space-between;
+    border-radius: 0.4rem;
+    padding: 0.3rem 0.55rem;
+  }
+  .frequencies button[aria-pressed='true'] {
+    background: var(--surface-soft);
+    box-shadow: inset 3px 0 var(--accent);
+  }
+  .frequency-switch {
+    padding-inline: 0.6rem;
+    font-size: 0.8rem;
+  }
+}
+@container (max-width:19rem) {
+  .frequencies button {
+    padding-inline: 0.38rem;
+    font-size: 0.73rem;
+    gap: 0.18rem;
+  }
+  .frequencies span {
+    font-size: 0.71rem;
+  }
+  .frequency-switch {
+    padding-inline: 0.43rem;
+    gap: 0.25rem;
+  }
+  .compact .search input[type='search'] {
+    padding-inline: 0.55rem;
+    font-size: 0.87rem;
+  }
+  .compact .search svg {
+    display: none;
+  }
+}

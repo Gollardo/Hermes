@@ -239,8 +239,11 @@ An English mobile run covered creation, reopening a three-decimal amount
 after display rounding and restoring the original fixture on reload.
 Frontend type checking, lint, catalog checks, formatting and both build
 configurations passed with CSS size warnings in the optimized build.
-No directory design has been selected. The forecast chart remains a separate
-review. Release milestones are unchanged.
+The owner preferred A's simplicity and liked the frequency grouping in B.
+[A+](ui-ux/screens/calendar.md) now offers optional frequency groups above
+the compact list. The proposal keeps search and status when toggled and
+restores the original list page. The directory decision is still open.
+The forecast chart remains a separate review. Release milestones are unchanged.
 
 ## Statement review by day — 2026-12-14
 

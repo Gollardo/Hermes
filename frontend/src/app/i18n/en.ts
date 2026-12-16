@@ -3,6 +3,9 @@ import type { ru } from './ru';
 export const en = {
   'rulesDemo.title': 'Recurring operations',
   'rulesDemo.rows': 'A · List',
+  'rulesDemo.combined': 'A+ · Grouped list',
+  'rulesDemo.shortSearch': 'Search',
+  'rulesDemo.byFrequency': 'By frequency',
   'rulesDemo.groups': 'B · Frequency',
   'rulesDemo.accounts': 'C · Accounts',
   'rulesDemo.active': 'Active',

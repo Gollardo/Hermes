@@ -1,6 +1,9 @@
 export const ru = {
   'rulesDemo.title': 'Повторяющиеся операции',
   'rulesDemo.rows': 'A · Список',
+  'rulesDemo.combined': 'A+ · С группами',
+  'rulesDemo.shortSearch': 'Поиск',
+  'rulesDemo.byFrequency': 'По частоте',
   'rulesDemo.groups': 'B · По частоте',
   'rulesDemo.accounts': 'C · По счетам',
   'rulesDemo.active': 'Активные',
