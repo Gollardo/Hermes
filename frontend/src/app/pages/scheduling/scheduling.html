@@ -4,7 +4,7 @@
       <p class="eyebrow">{{ t('scheduling.plannedEvents') }}</p>
       <h1>{{ t('scheduling.calendar') }}</h1>
       @if (demo) {
-        <p>{{ t('demo.hint') }}</p>
+        <p>{{ t(demoDirectory ? 'rulesDemo.hint' : 'demo.hint') }}</p>
       } @else {
         <p>
           {{ t('scheduling.plannedOperationsDoNotChangeActualBalances') }}
@@ -363,94 +363,107 @@
       }
     </section>
   }
-  <div class="directory-grid rules-grid single-column">
-    <section class="panel directory-list-panel" aria-labelledby="rules-title">
-      <div class="panel-heading">
-        <div>
-          <p class="section-label">{{ t('scheduling.templates') }}</p>
-          <h2 id="rules-title">{{ t('scheduling.recurringRules') }}</h2>
-          <p>{{ t('scheduling.changesApplyOnlyToUntouchedPlannedOccurrences') }}</p>
+  @if (demoDirectory) {
+    @if (today() && rules().length && upcoming().length) {
+      <app-rules-prototype
+        [rules]="demoRules()"
+        [today]="today()"
+        [currency]="baseCurrency()"
+        (createRule)="openRule()"
+        (editRule)="editRule($event)"
+        (changeStatus)="storeDemoRule($event)"
+      />
+    }
+  } @else {
+    <div class="directory-grid rules-grid single-column">
+      <section class="panel directory-list-panel" aria-labelledby="rules-title">
+        <div class="panel-heading">
+          <div>
+            <p class="section-label">{{ t('scheduling.templates') }}</p>
+            <h2 id="rules-title">{{ t('scheduling.recurringRules') }}</h2>
+            <p>{{ t('scheduling.changesApplyOnlyToUntouchedPlannedOccurrences') }}</p>
+          </div>
+          <span class="count-pill">{{ rules().length }}</span>
         </div>
-        <span class="count-pill">{{ rules().length }}</span>
-      </div>
 
-      @if (!rules().length) {
-        <p class="empty-state">{{ t('scheduling.createYourFirstRuleToGenerateOccurrences') }}</p>
-      } @else {
-        <div class="item-list">
-          @for (rule of rules(); track rule.id) {
-            <article class="directory-item" [class.archived]="!rule.active">
-              <div class="directory-item-main">
-                <div class="item-copy">
-                  <span class="badge"
-                    >{{ recurrenceLabel(rule) }} · {{ typeLabel(rule.type) }}</span
-                  >
-                  <h3>{{ ruleTitle(rule) }}</h3>
-                  <p>
-                    {{ rule.account_name }}
-                    @if (rule.destination_account_name) {
-                      → {{ rule.destination_account_name }}
-                    }
-                    {{ t('scheduling.fromP0', { p0: (rule.start_on | textDate) }) }}
-                    @if (rule.end_on) {
-                      {{ t('operations.throughP0', { p0: (rule.end_on | textDate) }) }}
-                    } @else {
-                      {{ t('scheduling.noEndDate') }}
-                    }
-                  </p>
-                  @if (rule.allocate_to_funds) {
-                    <p>{{ t('scheduling.afterTheTransferTheAmountIsAllocated0589') }}</p>
-                  }
-                  @if (rule.shift_future_on_postpone) {
+        @if (!rules().length) {
+          <p class="empty-state">{{ t('scheduling.createYourFirstRuleToGenerateOccurrences') }}</p>
+        } @else {
+          <div class="item-list">
+            @for (rule of rules(); track rule.id) {
+              <article class="directory-item" [class.archived]="!rule.active">
+                <div class="directory-item-main">
+                  <div class="item-copy">
+                    <span class="badge"
+                      >{{ recurrenceLabel(rule) }} · {{ typeLabel(rule.type) }}</span
+                    >
+                    <h3>{{ ruleTitle(rule) }}</h3>
                     <p>
-                      {{ t('scheduling.followingEventsShiftTogetherWithThePostponed') }}
-                      @if (rule.series_shift_days) {
-                        {{
-                          t('scheduling.currentShiftP0P1Days', {
-                            p0: signedDays(rule.series_shift_days),
-                          })
-                        }}
+                      {{ rule.account_name }}
+                      @if (rule.destination_account_name) {
+                        → {{ rule.destination_account_name }}
+                      }
+                      {{ t('scheduling.fromP0', { p0: (rule.start_on | textDate) }) }}
+                      @if (rule.end_on) {
+                        {{ t('operations.throughP0', { p0: (rule.end_on | textDate) }) }}
+                      } @else {
+                        {{ t('scheduling.noEndDate') }}
                       }
                     </p>
-                  }
+                    @if (rule.allocate_to_funds) {
+                      <p>{{ t('scheduling.afterTheTransferTheAmountIsAllocated0589') }}</p>
+                    }
+                    @if (rule.shift_future_on_postpone) {
+                      <p>
+                        {{ t('scheduling.followingEventsShiftTogetherWithThePostponed') }}
+                        @if (rule.series_shift_days) {
+                          {{
+                            t('scheduling.currentShiftP0P1Days', {
+                              p0: signedDays(rule.series_shift_days),
+                            })
+                          }}
+                        }
+                      </p>
+                    }
+                  </div>
                 </div>
-              </div>
-              <div class="directory-item-side">
-                <strong>{{ rule.amount | money }} {{ baseCurrency() }}</strong>
-                <span class="badge">{{
-                  rule.active ? t('scheduling.active') : t('scheduling.disabled')
-                }}</span>
-                <div class="item-actions" [hidden]="demo" [style.display]="demo ? 'none' : null">
-                  <button
-                    type="button"
-                    class="secondary"
-                    (click)="editRule(rule)"
-                    [disabled]="saving()"
-                  >
-                    {{ t('accounts.edit') }}
-                  </button>
-                  <details class="secondary-actions rule-secondary-actions">
-                    <summary>{{ t('accounts.more') }}</summary>
-                    <div class="secondary-actions-body">
-                      <button
-                        type="button"
-                        [class.secondary]="!rule.active"
-                        [class.danger]="rule.active"
-                        (click)="toggleRule(rule)"
-                        [disabled]="saving()"
-                      >
-                        {{ rule.active ? t('scheduling.disable') : t('scheduling.enable') }}
-                      </button>
-                    </div>
-                  </details>
+                <div class="directory-item-side">
+                  <strong>{{ rule.amount | money }} {{ baseCurrency() }}</strong>
+                  <span class="badge">{{
+                    rule.active ? t('scheduling.active') : t('scheduling.disabled')
+                  }}</span>
+                  <div class="item-actions" [hidden]="demo" [style.display]="demo ? 'none' : null">
+                    <button
+                      type="button"
+                      class="secondary"
+                      (click)="editRule(rule)"
+                      [disabled]="saving()"
+                    >
+                      {{ t('accounts.edit') }}
+                    </button>
+                    <details class="secondary-actions rule-secondary-actions">
+                      <summary>{{ t('accounts.more') }}</summary>
+                      <div class="secondary-actions-body">
+                        <button
+                          type="button"
+                          [class.secondary]="!rule.active"
+                          [class.danger]="rule.active"
+                          (click)="toggleRule(rule)"
+                          [disabled]="saving()"
+                        >
+                          {{ rule.active ? t('scheduling.disable') : t('scheduling.enable') }}
+                        </button>
+                      </div>
+                    </details>
+                  </div>
                 </div>
-              </div>
-            </article>
-          }
-        </div>
-      }
-    </section>
-  </div>
+              </article>
+            }
+          </div>
+        }
+      </section>
+    </div>
+  }
 
   @if (selectedCalendarDay(); as selectedDay) {
     <app-calendar-day-dialog
@@ -473,6 +486,7 @@
       <section
         appModalFocus
         id="rule-editor"
+        [class.directory-demo]="demoDirectory"
         class="modal-card form-panel"
         role="dialog"
         aria-modal="true"
@@ -501,6 +515,12 @@
           </button>
         </div>
 
+        @if (demoDirectory) {
+          <p class="hint">{{ t('rulesDemo.local') }}</p>
+          @if (editingRule(); as rule) {
+            <strong>{{ ruleTitle(rule) }} · {{ rule.account_name }}</strong>
+          }
+        }
         <form [formGroup]="ruleForm" (ngSubmit)="submitRule()">
           <label>
             {{ t('scheduling.operationType') }}

@@ -271,3 +271,24 @@
 .demo-header ~ app-calendar-day-dialog {
   display: contents;
 }
+
+.directory-demo {
+  position: static;
+  max-height: calc(100dvh - 2rem);
+  overflow-wrap: anywhere;
+}
+.directory-demo .weekday-picker {
+  grid-template-columns: repeat(auto-fit, minmax(3.5rem, 1fr));
+  border: 1px solid var(--line);
+  border-radius: 0.7rem;
+  min-width: 0;
+}
+.directory-demo .weekday-picker.allocation-choice {
+  grid-template-columns: minmax(0, 1fr);
+}
+.directory-demo .hint {
+  margin-block: 0.5rem;
+}
+.directory-demo form button[type='submit'] {
+  margin-top: 1rem;
+}

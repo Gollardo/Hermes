@@ -522,4 +522,6 @@
     </section>
   </div>
 }
-<app-prototype-switcher [label]="label()" (step)="switchView($event)" />
+@if (!directoryDemo) {
+  <app-prototype-switcher [label]="label()" (step)="switchView($event)" />
+}

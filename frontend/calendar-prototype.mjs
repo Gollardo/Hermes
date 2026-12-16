@@ -3,8 +3,12 @@ import { createServer } from 'node:http';
 import { readFileSync } from 'node:fs';
 import { extname, join } from 'node:path';
 
-const root = join(import.meta.dirname, 'dist/calendar-prototype/browser');
-const port = Number(process.env.PORT ?? 4321);
+const directory = process.argv.includes('--rules');
+const root = join(
+  import.meta.dirname,
+  directory ? 'dist/rules-prototype/browser' : 'dist/calendar-prototype/browser',
+);
+const port = Number(process.env.PORT ?? (directory ? 4322 : 4321));
 const types = {
   '.js': 'text/javascript',
   '.css': 'text/css',
@@ -82,6 +86,11 @@ function occurrences(params) {
   const size = Number(params.get('page_size'));
   return { items: items.slice(0, size), total: items.length, page: 1, page_size: size };
 }
+const categories = [];
+if (directory) {
+  const { addSampleRules } = await import('./rules-prototype.mjs');
+  addSampleRules({ accounts, rules, categories });
+}
 const mocks = {
   '/setup/status': { initialized: true },
   '/auth/session': {
@@ -93,7 +102,7 @@ const mocks = {
   '/settings': { base_currency: 'RUB' },
   '/accounts': accounts,
   '/funds': [],
-  '/categories': [],
+  '/categories': categories,
   '/scheduling/rules': rules,
   '/scheduling/materialize': { horizon_from: date(15), horizon_to: '2027-12-15' },
 };
@@ -116,7 +125,7 @@ createServer((req, res) => {
       readFileSync(join(root, 'index.html'), 'utf8').replace(
         '</head>',
         `
-      <meta name="hermes-calendar-demo" content="synthetic"><style>.app-sidebar :is(a,button){pointer-events:none}.app-sidebar .logout-action{display:none}</style>
+      <meta name="hermes-calendar-demo" content="${directory ? 'rules' : 'synthetic'}"><style>.app-sidebar :is(a,button){pointer-events:none}.app-sidebar .logout-action{display:none}</style>
       <script>document.addEventListener('focusin', e=>{if(e.target.closest('.app-sidebar'))e.target.blur()});
       new MutationObserver((_,observer)=>{const s=document.querySelector('.app-sidebar');if(s){s.inert=true;observer.disconnect()}}).observe(document.documentElement,{subtree:true,childList:true})</script>
       </head>`,

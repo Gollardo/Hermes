@@ -110,9 +110,15 @@ export class CatchupPrototype {
   readonly t = t;
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
+  readonly directoryDemo = !!document.querySelector(
+    'meta[name="hermes-calendar-demo"][content="rules"]',
+  );
   readonly variants = ['A', 'B', 'C'] as const;
   readonly variant = signal(
-    this.variants.find((key) => key === this.route.snapshot.queryParamMap.get('variant')) ?? 'A',
+    this.directoryDemo
+      ? 'B'
+      : (this.variants.find((key) => key === this.route.snapshot.queryParamMap.get('variant')) ??
+          'A'),
   );
   readonly label = computed(() =>
     t(({ A: 'demo.list', B: 'demo.days', C: 'demo.week' } as const)[this.variant()]),

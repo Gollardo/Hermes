@@ -27,6 +27,7 @@ import {
 } from '../../shared/decimal-input';
 import { ModalFocus } from '../../shared/modal-focus';
 import { revealInvalidFields } from '../../shared/form-validation';
+import { RulesPrototype } from './rules-prototype';
 import { CatchupPrototype } from './catchup-prototype';
 import { CalendarDayDialog } from './calendar-day-dialog';
 
@@ -52,7 +53,7 @@ interface Settings {
   base_currency: string;
 }
 
-interface RecurringRule {
+export interface RecurringRule {
   id: string;
   type: OperationType;
   frequency: Frequency;
@@ -148,6 +149,7 @@ interface UpcomingGroup {
     ModalFocus,
     CalendarDayDialog,
     CatchupPrototype,
+    RulesPrototype,
   ],
   templateUrl: './scheduling.html',
   styleUrls: ['../directory.css', './scheduling.css', './scheduling-actions.css'],
@@ -165,6 +167,30 @@ export class SchedulingPage implements OnInit {
   // Throwaway UI on /calendar. Only the isolated demo host supplies this marker.
   protected readonly demo =
     !environment.production && !!document.querySelector('meta[name="hermes-calendar-demo"]');
+  protected readonly demoDirectory =
+    this.demo && !!document.querySelector('meta[name="hermes-calendar-demo"][content="rules"]');
+  protected readonly directoryPanel = viewChild(RulesPrototype);
+  protected readonly demoRules = computed(() =>
+    this.rules().map((rule) => ({
+      ...rule,
+      title: this.ruleTitle(rule),
+      cadence: this.recurrenceLabel(rule),
+      kind: this.typeLabel(rule.type),
+      offset: rule.series_shift_days ? signedDays(rule.series_shift_days) : '',
+      overdueDates: this.demoRows()
+        .filter((row) => row.rule_id === rule.id && row.overdue)
+        .map((row) => row.due_on),
+    })),
+  );
+
+  protected storeDemoRule(rule: RecurringRule): void {
+    const creating = !this.rules().some((r) => r.id === rule.id);
+    this.rules.update((rows) =>
+      creating ? [rule, ...rows] : rows.map((r) => (r.id === rule.id ? rule : r)),
+    );
+    this.directoryPanel()?.saved(rule, creating);
+  }
+
   protected readonly demoCancelled = signal<string[]>([]);
   protected readonly demoPanel = viewChild(CatchupPrototype);
   protected readonly demoChanges = signal<Record<string, ExpectedOccurrence>>({});
@@ -390,10 +416,30 @@ export class SchedulingPage implements OnInit {
       revealInvalidFields(this.ruleForm);
       return;
     }
+    const body = this.ruleBody();
+    const existing = this.editingRule();
+    if (this.demoDirectory) {
+      const fields = this.ruleForm.getRawValue();
+      const account = (id: string) => this.accounts().find((a) => a.id === id)?.name;
+      this.storeDemoRule({
+        ...body,
+        id: existing?.id ?? crypto.randomUUID(),
+        active: existing?.active ?? true,
+        series_shift_days: existing?.series_shift_days ?? 0,
+        version: (existing?.version ?? 0) + 1,
+        account_name: account(fields.accountId),
+        destination_account_name:
+          fields.type === 'transfer' ? account(fields.destinationAccountId) : null,
+        category_name:
+          fields.type === 'transfer'
+            ? null
+            : this.categories().find((c) => c.id === fields.categoryId)?.name,
+      } as RecurringRule);
+      this.cancelEdit();
+      return;
+    }
     this.saving.set(true);
     this.error.set(null);
-    const body = this.ruleBody();
-    const existing = this.rules().find((rule) => rule.id === this.editingId());
     const request = existing
       ? this.http.put<RecurringRule>(`${environment.apiBaseUrl}/scheduling/rules/${existing.id}`, {
           ...body,

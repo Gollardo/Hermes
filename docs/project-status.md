@@ -225,8 +225,22 @@ empty state, reset and preservation of today's items, future events and rules
 during cancellation. The revised editor was checked for exact amount entry,
 rescheduling, opening from the grid and simulated confirmation.
 The demo has no live backend. Real devices and production are untested.
-The directory below the grid and the forecast chart remain separate reviews.
-Release milestones are unchanged.
+
+The [directory comparison](https://github.com/Gollardo/Hermes/issues/21)
+is available for review on `codex/prototype-calendar-rules` with
+`npm --prefix frontend run prototype:rules`. It compares compact rows,
+frequency groups and source accounts with the same 40 synthetic rules.
+Rule changes are simulated in memory and leave the sample grid alone.
+Local Chrome at 320, 390, 820, 1 100 and 1 440 CSS pixels covered status
+separation, switching layouts, paging, search, updating one of two similar
+subscriptions and disabling and re-enabling it. The checks included touch
+emulation, keyboard dismissal, exact decimal input and long descriptions.
+An English mobile run covered creation, reopening a three-decimal amount
+after display rounding and restoring the original fixture on reload.
+Frontend type checking, lint, catalog checks, formatting and both build
+configurations passed with CSS size warnings in the optimized build.
+No directory design has been selected. The forecast chart remains a separate
+review. Release milestones are unchanged.
 
 ## Statement review by day — 2026-12-14
 

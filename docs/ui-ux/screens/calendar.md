@@ -1,5 +1,36 @@
 # Calendar and recurring operations direction
 
+## Rule directory comparison — 2026-12-16
+
+[Find and edit recurring expenses below the calendar](https://github.com/Gollardo/Hermes/issues/21)
+is open for owner review. On the disposable `codex/prototype-calendar-rules`
+branch, run `npm --prefix frontend run prototype:rules` after installing frontend
+dependencies. The isolated host opens at the directory. Scroll up to see the
+accepted catch-up view and the same month grid in all three variants.
+
+- `/calendar?variant=A` shows six compact rows per page, with the account,
+  schedule, amount and actions visible together.
+- `/calendar?variant=B` starts with frequency groups. Expand one to see its
+  rules. The count includes every match in the group.
+- `/calendar?variant=C` starts with source accounts. Choose one to browse its
+  rules alongside the other accounts on wide screens or below them on phones.
+
+Use the bottom arrows or Left and Right outside inputs and dialogs. All
+variants share the search, selected status, and simulated edits. Counts beside
+each status reflect the search. An enabled rule whose inclusive end date is
+past appears under Ended. Disabled rules stay under Disabled. These are proposed
+display groups. The rule's enabled flag remains independent of its end date.
+One-off plans stay in the calendar.
+
+The fixture has 30 active rules, eight disabled and two ended. Find the music
+subscription on the family card, edit the amount, then check that the other
+card still has its original amount. Compare disabling that rule and backing
+out, re-enabling a disabled rule, extending the photography course and finding
+the shifted cleaning schedule. The disabled home internet rule still has an
+unresolved plan on 9 December. Rule changes are local to the directory.
+The sample grid is fixed for comparison. No occurrences are regenerated or
+cancelled by the directory. Reload restores the sample.
+
 ## Catch-up design selected — 2026-12-16
 
 The owner accepted [revised B and its acceptance examples](https://github.com/Gollardo/Hermes/issues/19)
@@ -46,6 +77,12 @@ needs new support. The current application supports a reviewed amount at
 confirmation. The fixture has no rules that
 shift the series. Rules are read-only and there is no real posting, matching
 or persistent cancellation.
+
+One discrepancy for the [cancellation review](https://github.com/Gollardo/Hermes/issues/20)
+is the date shown after cancelling a postponed repeat. In the sample, electricity
+remains visible as cancelled on 11 December. The live command resets the due
+date to the scheduled date plus the applied series offset, 7 December in this
+case. The choice of date and any recovery behavior are still open.
 
 ## Day dialog boundary — 2026-10-21
 
