@@ -1,11 +1,25 @@
 # Forecast
 
+## Primary chart selected — 2026-12-16
+
+The owner chose [A, by date](https://github.com/Gollardo/Hermes/issues/22#issuecomment-7781805210)
+after comparing the three layouts and reviewing longer periods. Use the
+stepped balance chart with direct date selection as the primary interaction.
+The selected day shows its opening balance, net change, closing balance and
+all contributing payments together. Keep quiet days and brief dips selectable.
+The linked decision records the acceptance examples for development.
+
+The owner frequently checks longer periods. Keep the calculation period
+visible while inspecting a day. The comparison controls belong to the
+prototype. The exact zoom controls, two-month preset and separate five-day
+view remain proposals. Review the remaining cases in
+[Keep shortfalls visible across forecast periods and accounts](https://github.com/Gollardo/Hermes/issues/23).
+The live forecast remains unchanged.
+
 ## Longer periods in A+ — 2026-12-16
 
-The owner prefers A's stepped chart, also likes C and often checks longer
-periods. [Open A+ at six months](http://127.0.0.1:4323/forecast?variant=A&months=6)
-on the comparison host below. This revision is a proposal for review.
-The owner has not yet approved the presets, zoom behavior or low-point drill-down.
+[Open A+ at six months](http://127.0.0.1:4323/forecast?variant=A&months=6)
+on the comparison host below. The following behaviors describe the trial.
 
 - The header changes the calculation period. The comparison supports one,
   two, three and six months from 1 April 2026. Two months is an interpretation
@@ -35,7 +49,7 @@ recommendations. The longer example adds a home insurance expense in August.
 This fixture covers a positive balance above the buffer. Separate trials
 remain for shortfalls, account changes, balance modes and annual aggregation.
 
-## Chart comparison for owner review — 2026-12-16
+## Chart comparison reference — 2026-12-16
 
 [Explore the same forecast by date, by payment and by low point](https://github.com/Gollardo/Hermes/issues/22)
 compares three hypotheses on the disposable `codex/prototype-forecast` branch.
@@ -69,8 +83,8 @@ resets selection and keeps the variant.
 
 Try explaining the drop, following the balance between rent and payday,
 and reading the close on 9 April in each view. Compare the current balance,
-the chosen day's close and the amount available to spend. The owner's first
-preference is recorded above. The implemented behavior below remains the baseline.
+the chosen day's close and the amount available to spend. The implemented
+behavior below remains the baseline until the selected design ships.
 
 ## Shareable scope — 2026-10-21
 
